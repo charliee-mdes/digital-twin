@@ -1,0 +1,49 @@
+# --- Unity generated folders ---
+/Library/
+/Temp/
+/Obj/
+/obj/
+/Logs/
+/UserSettings/
+/Build/
+/Builds/
+/MemoryCaptures/
+
+# --- IDE / generated solution files ---
+/.vscode/
+/.idea/
+/.vs/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.DS_Store
+Thumbs.db
+
+# --- Python ---
+**/.venv/
+**/__pycache__/
+*.py[cod]
+
+# --- Recordings: videos and frame sequences live on Google Drive, not Git ---
+/Recordings/
+/recordings/
+*.mp4
+*.mov
+
+# --- Heavy shared starter assets (restore from the instructor starter; see DIGIPHANT_SETUP.md) ---
+/DigiPhantStarter/
+/Assets/Elephant/
+/Assets/Elephant.meta
+
+# NOTE: do NOT ignore .meta, .unity, .asset or .cs globally — they are student work.
+# Assets/DigiPhant (small scripts, scene, materials + .meta) IS tracked so adaptations are preserved.
