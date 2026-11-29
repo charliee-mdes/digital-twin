@@ -259,7 +259,7 @@ def main():
     colors = [(100, 230, 100), (255, 180, 80), (100, 160, 255), (220, 100, 230)]
     previous_timestamp = -1
     last_preview = 0.0
-    print('Stand side by side, all visible. IDs start left-to-right in the unmirrored preview.')
+    print('Stand side by side, all visible. The preview is mirrored; IDs start right-to-left in it.')
     print('R: reset identities (then recalibrate in Unity). Q: quit.')
     try:
         with contextlib.ExitStack() as models:
@@ -327,6 +327,9 @@ def main():
                                                  for slot, i in assignments.items()]}
                 sender.sendto(json.dumps(packet, allow_nan=False).encode(), ('127.0.0.1', args.port))
                 h, w = frame.shape[:2]
+                # Mirror the preview like a mirror, so leaning or moving right appears on the right.
+                # Detection above used the unmirrored frame, so x coordinates are flipped when drawing.
+                frame = cv2.flip(frame, 1)
                 # Draw every detection, even while waiting for the full group or
                 # rejecting an ambiguous identity. Only assigned bodies drive Unity.
                 slots = {id(observations[i][3]): slot for slot, i in assignments.items()}
@@ -340,7 +343,7 @@ def main():
                         if (min(landmark.visibility, landmark.presence) >= .5
                                 and math.isfinite(landmark.x) and math.isfinite(landmark.y)
                                 and 0 <= landmark.x <= 1 and 0 <= landmark.y <= 1):
-                            points[index] = (min(w - 1, int(landmark.x * w)),
+                            points[index] = (min(w - 1, int((1 - landmark.x) * w)),
                                              min(h - 1, int(landmark.y * h)))
                     for a, b in edges:
                         if a in points and b in points:
@@ -363,7 +366,7 @@ def main():
                                     color, thickness, cv2.LINE_AA)
                 for (hx, hy), name in hands:
                     if name in ('Thumb_Up', 'Thumb_Down'):
-                        point = (min(w - 1, max(0, int(hx * w))), min(h - 1, max(0, int(hy * h))))
+                        point = (min(w - 1, max(0, int((1 - hx) * w))), min(h - 1, max(0, int(hy * h))))
                         text = 'THUMB UP' if name == 'Thumb_Up' else 'THUMB DOWN'
                         font_scale = max(.6, thickness * .3)
                         cv2.putText(frame, text, point, cv2.FONT_HERSHEY_SIMPLEX, font_scale,
@@ -385,7 +388,7 @@ def main():
                                 raise
                     last_preview = now
                 if not args.no_window:
-                    cv2.imshow('DigiPhant tracking (unmirrored)', frame)
+                    cv2.imshow('DigiPhant tracking (mirrored)', frame)
                 key = (cv2.waitKey(1) & 0xff) if not args.no_window else -1
                 if key == ord('q'):
                     break
