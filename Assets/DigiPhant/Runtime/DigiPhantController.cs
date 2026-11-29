@@ -9,6 +9,8 @@ namespace DigiPhant
 {
     public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread }
     public enum InputMode { TestSliders, Camera }
+    // StudentWork adaptation: LeftColumn is the original reference layout.
+    public enum PanelLayout { LeftColumn, Bottom }
 
     [Serializable] public class PerformerFrame
     {
@@ -53,6 +55,10 @@ namespace DigiPhant
         [Min(.1f)] public float trackingTimeout = .5f;
         public bool showControls = true;
         public bool showCameraPreview = true;
+        [Tooltip("LeftColumn: original reference layout. Bottom: elephant on top; large camera preview and controls in a strip along the bottom.")]
+        public PanelLayout panelLayout = PanelLayout.LeftColumn;
+        [Tooltip("Bottom layout only: fraction of the Game view height used by the bottom strip.")]
+        [Range(.25f, .6f)] public float bottomPanelFraction = .42f;
         public string Status { get; private set; } = "Test sliders ready";
         public int ReceivedFrames { get; private set; }
         public bool IsCalibrated { get; private set; }
@@ -327,20 +333,48 @@ namespace DigiPhant
             var stageCamera = Camera.main;
             if (stageCamera != null)
             {
-                float left = showControls ? (Mathf.Min(350, Screen.width * .32f) + 20) / Mathf.Max(1, Screen.width) : 0;
-                stageCamera.rect = new Rect(left, 0, 1 - left, 1);
+                if (showControls && panelLayout == PanelLayout.Bottom)
+                {
+                    // Viewport rects start at the bottom-left: leave the bottom strip for the panel.
+                    float bottom = BottomPanelHeight() / Mathf.Max(1, Screen.height);
+                    stageCamera.rect = new Rect(0, bottom, 1, 1 - bottom);
+                }
+                else
+                {
+                    float left = showControls ? (Mathf.Min(350, Screen.width * .32f) + 20) / Mathf.Max(1, Screen.width) : 0;
+                    stageCamera.rect = new Rect(left, 0, 1 - left, 1);
+                }
             }
         }
+        float BottomPanelHeight() => Mathf.Round(Screen.height * Mathf.Clamp(bottomPanelFraction, .25f, .6f));
         void OnDisable() { calibrationDeadline = -1; StopReceiver(); GetComponent<DigiPhantLocomotion>()?.StopAnimation(); ResetControls(); }
         void OnGUI()
         {
             if (!showControls) return;
-            float width = Mathf.Min(350, Screen.width * .32f);
-            GUI.DrawTexture(new Rect(0, 0, width + 20, Screen.height), Texture2D.blackTexture, ScaleMode.StretchToFill, false);
+            float width;
+            if (panelLayout == PanelLayout.Bottom)
+            {
+                // Bottom strip: large camera preview on the left, scrolling controls to its right.
+                float stripHeight = BottomPanelHeight();
+                float top = Screen.height - stripHeight;
+                GUI.DrawTexture(new Rect(0, top, Screen.width, stripHeight), Texture2D.blackTexture, ScaleMode.StretchToFill, false);
+                float pad = 10;
+                float previewHeight = stripHeight - 2 * pad;
+                float previewWidth = Mathf.Min(previewHeight * 4f / 3f, Screen.width * .55f);
+                GetComponent<DigiPhantCameraPreview>()?.DrawPanel(new Rect(pad, top + pad, previewWidth, previewHeight));
+                float controlsX = previewWidth + 2 * pad;
+                width = Mathf.Max(200, Screen.width - controlsX - pad);
+                GUILayout.BeginArea(new Rect(controlsX, top + pad, width, previewHeight), GUI.skin.box);
+            }
+            else
+            {
+                width = Mathf.Min(350, Screen.width * .32f);
+                GUI.DrawTexture(new Rect(0, 0, width + 20, Screen.height), Texture2D.blackTexture, ScaleMode.StretchToFill, false);
+                GUILayout.BeginArea(new Rect(10, 10, width, Screen.height - 20), GUI.skin.box);
+                GetComponent<DigiPhantCameraPreview>()?.DrawInline(width - 20);
+            }
             var labelStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
             void Label(string text) => GUILayout.Label(text, labelStyle, GUILayout.Width(width - 32));
-            GUILayout.BeginArea(new Rect(10, 10, width, Screen.height - 20), GUI.skin.box);
-            GetComponent<DigiPhantCameraPreview>()?.DrawInline(width - 20);
             GetComponent<DigiPhantRecording>()?.DrawControls(width - 32);
             scroll = GUILayout.BeginScrollView(scroll);
             Label("DIGIPHANT | collective digital twin");

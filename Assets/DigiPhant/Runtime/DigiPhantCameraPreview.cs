@@ -168,6 +168,20 @@ namespace DigiPhant
             if (GUILayout.Button("Retry", GUILayout.Width(54))) BeginPreview();
             GUILayout.EndHorizontal();
         }
+        // StudentWork adaptation: draw the preview into a fixed rectangle (bottom-strip layout).
+        public void DrawPanel(Rect area)
+        {
+            if (!showPreview) return;
+            GUI.Box(area, GUIContent.none);
+            const float header = 22, footer = 30;
+            GUI.Label(new Rect(area.x + 8, area.y + 3, area.width - 16, header), "CAMERA PREVIEW");
+            var picture = new Rect(area.x + 6, area.y + header + 2, area.width - 12, Mathf.Max(10, area.height - header - footer - 4));
+            GUI.DrawTexture(picture, Texture2D.blackTexture, ScaleMode.StretchToFill, false);
+            if (HasLiveFrame) GUI.DrawTexture(picture, texture, ScaleMode.ScaleToFit);
+            var labelStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 11 };
+            GUI.Label(new Rect(area.x + 8, area.yMax - footer, area.width - 76, footer), Status, labelStyle);
+            if (GUI.Button(new Rect(area.xMax - 62, area.yMax - footer + 2, 54, 24), "Retry")) BeginPreview();
+        }
         void OnGUI()
         {
             if (!showPreview || (controller != null && controller.showControls)) return;
