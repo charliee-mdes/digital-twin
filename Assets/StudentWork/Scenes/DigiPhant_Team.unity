@@ -3950,6 +3950,8 @@ GameObject:
   - component: {fileID: 557435875}
   - component: {fileID: 557435877}
   - component: {fileID: 557435878}
+  - component: {fileID: 557435879}
+  - component: {fileID: 557435880}
   m_Layer: 0
   m_Name: DigiPhant Controls
   m_TagString: Untagged
@@ -15942,6 +15944,45 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2125850152}
   m_Mesh: {fileID: 4300000, guid: 805eed15775967c4b99255a7f213fbcb, type: 2}
+--- !u!114 &557435879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 557435874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3631b652bfd4c87b4d30f7d378477e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StudentWork.HippoRiverLevel
+  drinkTrigger: {fileID: 557435878}
+  eatTrigger: {fileID: 557435880}
+  savannahCourse: {fileID: 0}
+  riverWidth: 7
+  bankWidth: 1.6
+  fadeSeconds: 0.4
+  clearanceAroundElephant: 3
+  seed: 20261128
+--- !u!114 &557435880
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 557435874}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 965f8d0cb47246d5b1953a8d0ae934e7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StudentWork.FeedingBushEat
+  clip: {fileID: 1827226128182048838, guid: 97c8438ec20f87749a999f0b11bb4ce3, type: 3}
+  landmark: {fileID: 0}
+  landmarkName: Feeding bush
+  triggerDistance: 1.5
+  facingAngle: 70
+  rearmDistance: 2
+  repeats: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
