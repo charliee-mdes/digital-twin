@@ -46,6 +46,17 @@ namespace DigiPhant
         public Transform animationMotionRoot;
         public Camera followCamera;
         public bool followElephant = true;
+        // StudentWork adaptation: FixedOffset is the original reference behaviour (camera slides, never turns).
+        public enum CameraFollowMode { FixedOffset, Chase }
+        [Tooltip("FixedOffset: original fixed-angle follow. Chase: camera sits behind the elephant and turns to look where it faces.")]
+        public CameraFollowMode cameraFollowMode = CameraFollowMode.FixedOffset;
+        [Min(0)] public float chaseDistance = 10;
+        [Min(0)] public float chaseHeight = 5;
+        [Tooltip("Point ahead of the elephant the chase camera looks at.")]
+        [Min(0)] public float chaseLookAhead = 4;
+        public float chaseLookHeight = 1.5f;
+        [Tooltip("How quickly the chase camera catches up; zero snaps instantly.")]
+        [Range(0, 20)] public float chaseSmoothing = 5;
         public AnimationClip idle, walk, run, backward, turnLeft, turnRight, walkLeft, walkRight, runLeft, runRight;
         public MovementDriver forward = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.LeftHandHeight } } };
         public MovementDriver steering = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.Lean } } };
@@ -71,7 +82,7 @@ namespace DigiPhant
         readonly string[] actions = { "Idle", "Walk", "Run", "Backward", "Turn left", "Turn right", "Walk left", "Walk right", "Run left", "Run right" };
         readonly Dictionary<Transform, Pose> restPose = new Dictionary<Transform, Pose>();
         Vector3 startPosition, cameraOffset, cameraStart, motionPosition;
-        Quaternion startRotation, motionRotation;
+        Quaternion startRotation, motionRotation, cameraStartRotation;
         bool initialised;
         bool previousAnimatorEnabled, previousRootMotion;
         AnimatorCullingMode previousCulling;
@@ -87,7 +98,13 @@ namespace DigiPhant
             controller = GetComponent<DigiPhantController>();
             startPosition = travelRoot.position;
             startRotation = travelRoot.rotation;
-            if (followCamera) { cameraStart = followCamera.transform.position; cameraOffset = cameraStart - startPosition; }
+            if (followCamera)
+            {
+                cameraStart = followCamera.transform.position;
+                cameraStartRotation = followCamera.transform.rotation;
+                cameraOffset = cameraStart - startPosition;
+                if (followElephant && cameraFollowMode == CameraFollowMode.Chase) UpdateChaseCamera(0);
+            }
             motionPosition = animationMotionRoot.localPosition;
             motionRotation = animationMotionRoot.localRotation;
             foreach (var bone in elephantAnimator.GetComponentsInChildren<Transform>())
@@ -204,15 +221,43 @@ namespace DigiPhant
             }
             destination.y = startPosition.y;
             travelRoot.position = destination;
-            if (followElephant && followCamera) followCamera.transform.position = destination + cameraOffset;
+            if (followElephant && followCamera)
+            {
+                if (cameraFollowMode == CameraFollowMode.Chase) UpdateChaseCamera(dt);
+                else followCamera.transform.position = destination + cameraOffset;
+            }
             return true;
+        }
+        // Third-person camera behind the travel root, looking along its heading. dt <= 0 snaps.
+        void UpdateChaseCamera(float dt)
+        {
+            if (!followCamera || !travelRoot) return;
+            Vector3 heading = Vector3.ProjectOnPlane(travelRoot.forward, Vector3.up);
+            if (heading.sqrMagnitude < 1e-6f) heading = Vector3.forward;
+            heading.Normalize();
+            Vector3 position = travelRoot.position - heading * chaseDistance + Vector3.up * chaseHeight;
+            Vector3 target = travelRoot.position + heading * chaseLookAhead + Vector3.up * chaseLookHeight;
+            Quaternion rotation = Quaternion.LookRotation(target - position, Vector3.up);
+            var cam = followCamera.transform;
+            if (dt > 0 && chaseSmoothing > 0)
+            {
+                float blend = 1 - Mathf.Exp(-chaseSmoothing * dt);
+                position = Vector3.Lerp(cam.position, position, blend);
+                rotation = Quaternion.Slerp(cam.rotation, rotation, blend);
+            }
+            cam.SetPositionAndRotation(position, rotation);
+        }
+        void RestoreCamera()
+        {
+            if (followCamera) followCamera.transform.SetPositionAndRotation(cameraStart, cameraStartRotation);
         }
         public void ResetPosition()
         {
             if (!Initialise()) return;
             StopMotion();
             travelRoot.SetPositionAndRotation(startPosition, startRotation);
-            if (followCamera) followCamera.transform.position = cameraStart;
+            if (followElephant && cameraFollowMode == CameraFollowMode.Chase) UpdateChaseCamera(0);
+            else RestoreCamera();
             controller.InvalidateCalibration();
         }
         public void StopAnimation()
@@ -236,7 +281,7 @@ namespace DigiPhant
             if (initialised)
             {
                 if (travelRoot) travelRoot.SetPositionAndRotation(startPosition, startRotation);
-                if (followCamera) followCamera.transform.position = cameraStart;
+                RestoreCamera();
             }
             initialised = false;
             restPose.Clear();
