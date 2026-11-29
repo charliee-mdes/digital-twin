@@ -7,7 +7,9 @@ using UnityEngine;
 
 namespace DigiPhant
 {
-    public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread }
+    // StudentWork adaptation: ThumbsGesture comes from Tracking/bridge.py's gesture recognizer
+    // (0.5 one thumbs up, 1 two thumbs up, -1 thumbs down, 0 otherwise). It is not neutral-calibrated.
+    public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread, ThumbsGesture }
     public enum InputMode { TestSliders, Camera }
     // StudentWork adaptation: LeftColumn is the original reference layout.
     public enum PanelLayout { LeftColumn, Bottom }
@@ -64,9 +66,10 @@ namespace DigiPhant
         public bool IsCalibrated { get; private set; }
         float calibrationDeadline = -1;
         public bool CalibrationPending => calibrationDeadline >= 0;
-        readonly float[,] values = new float[4, 6];
-        readonly float[,] confidence = new float[4, 6];
-        readonly float[,] neutral = new float[4, 6];
+        public const int ChannelCount = 7; // Packets with only the original 6 channels are accepted; ThumbsGesture is then not visible.
+        readonly float[,] values = new float[4, ChannelCount];
+        readonly float[,] confidence = new float[4, ChannelCount];
+        readonly float[,] neutral = new float[4, ChannelCount];
         readonly float[] lastSeen = { -1000, -1000, -1000, -1000 };
         readonly Dictionary<Transform, Quaternion> rest = new Dictionary<Transform, Quaternion>();
         UdpClient socket;
@@ -181,8 +184,9 @@ namespace DigiPhant
             foreach (var p in frame.people)
             {
                 if (p == null || p.slot < 1 || p.slot > 4 || !slots.Add(p.slot) ||
-                    p.values == null || p.confidence == null || p.values.Length != 6 || p.confidence.Length != 6) return false;
-                for (int k = 0; k < 6; k++)
+                    p.values == null || p.confidence == null || p.values.Length < 6 || p.values.Length > ChannelCount ||
+                    p.confidence.Length != p.values.Length) return false;
+                for (int k = 0; k < p.values.Length; k++)
                     if (!Finite(p.values[k]) || !Finite(p.confidence[k]) || p.confidence[k] < 0 || p.confidence[k] > 1) return false;
             }
             Array.Clear(confidence, 0, confidence.Length);
@@ -190,7 +194,7 @@ namespace DigiPhant
             {
                 int i = p.slot - 1;
                 lastSeen[i] = now;
-                for (int k = 0; k < 6; k++)
+                for (int k = 0; k < p.values.Length; k++)
                 { values[i, k] = Mathf.Clamp(p.values[k], -3, 3); confidence[i, k] = p.confidence[k]; }
             }
             ReceivedFrames++;
@@ -221,7 +225,7 @@ namespace DigiPhant
         {
             int i = slot - 1;
             if (i < 0 || i >= 4 || now - lastSeen[i] > trackingTimeout) return false;
-            for (int k = 0; k < 6; k++) if (confidence[i, k] >= minimumConfidence) return true;
+            for (int k = 0; k < ChannelCount; k++) if (confidence[i, k] >= minimumConfidence) return true;
             return false;
         }
         public void ReassignPeople()
@@ -245,14 +249,15 @@ namespace DigiPhant
         public bool IsMovementVisible(int performer, Movement movement, float now)
         {
             int i = performer - 1, k = (int)movement;
-            return i >= 0 && i < performerCount && k >= 0 && k < 6 &&
+            return i >= 0 && i < performerCount && k >= 0 && k < ChannelCount &&
                 IsTracked(performer, now) && confidence[i, k] >= minimumConfidence;
         }
         public bool TryReadMovement(int performer, Movement movement, float now, out float value)
         {
             value = 0;
             if (!IsCalibrated || !IsMovementVisible(performer, movement, now)) return false;
-            value = values[performer - 1, (int)movement] - neutral[performer - 1, (int)movement];
+            value = values[performer - 1, (int)movement];
+            if (movement != Movement.ThumbsGesture) value -= neutral[performer - 1, (int)movement]; // Gestures are absolute.
             return true;
         }
         public void BeginCalibrationCountdown(float now)
@@ -282,7 +287,7 @@ namespace DigiPhant
             foreach (var c in controls)
             {
                 int i = c.performer - 1, k = (int)c.movement;
-                if (i < 0 || i >= performerCount || k < 0 || k >= 6 ||
+                if (i < 0 || i >= performerCount || k < 0 || k >= ChannelCount ||
                     !IsTracked(c.performer, now) || confidence[i, k] < minimumConfidence)
                 { Status = "Calibration needs all assigned movements visible"; return false; }
             }
@@ -308,11 +313,11 @@ namespace DigiPhant
             {
                 float target = 0;
                 int i = c.performer - 1, k = (int)c.movement;
-                if (i >= 0 && i < performerCount && k >= 0 && k < 6)
+                if (i >= 0 && i < performerCount && k >= 0 && k < ChannelCount)
                 {
                     if (inputMode == InputMode.TestSliders) target = c.testValue;
                     else if (IsCalibrated && IsTracked(c.performer, now) && confidence[i, k] >= minimumConfidence)
-                        target = values[i, k] - neutral[i, k];
+                        target = c.movement == Movement.ThumbsGesture ? values[i, k] : values[i, k] - neutral[i, k];
                 }
                 target = Mathf.Clamp(target * c.sensitivity, -1, 1);
                 c.current = c.smoothing <= 0 ? target : Mathf.Lerp(c.current, target, 1 - Mathf.Exp(-c.smoothing * dt));

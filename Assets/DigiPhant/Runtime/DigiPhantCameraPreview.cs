@@ -94,11 +94,16 @@ namespace DigiPhant
         void LaunchBridge()
         {
 #if UNITY_EDITOR
-            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../DigiPhantStarter/Tracking"));
-            string executable = Path.Combine(folder, Application.platform == RuntimePlatform.WindowsEditor
+            // StudentWork adaptation: run the tracked Tracking/bridge.py (adds gesture recognition),
+            // reusing the starter's Python environment and pose model.
+            string starter = Path.GetFullPath(Path.Combine(Application.dataPath, "../DigiPhantStarter/Tracking"));
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tracking"));
+            string executable = Path.Combine(starter, Application.platform == RuntimePlatform.WindowsEditor
                 ? ".venv/Scripts/python.exe" : ".venv/bin/python");
-            if (!File.Exists(executable) || !File.Exists(Path.Combine(folder, "pose_landmarker_full.task")))
+            if (!File.Exists(executable) || !File.Exists(Path.Combine(starter, "pose_landmarker_full.task")))
             { Status = "Camera setup needed: follow DigiPhantStarter/README.md section 3."; return; }
+            if (!File.Exists(Path.Combine(folder, "bridge.py")) || !File.Exists(Path.Combine(folder, "gesture_recognizer.task")))
+            { Status = "Gesture model missing: see Tracking/README.md."; return; }
             try
             {
                 lock (outputLock) bridgeOutput = "";
