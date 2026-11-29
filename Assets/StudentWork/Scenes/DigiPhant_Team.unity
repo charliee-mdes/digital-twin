@@ -4172,13 +4172,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d9baf31890a946409ecda0271ad420f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StudentWork.WaterBasinDrink
-  drinkClip: {fileID: 1827226128182048838, guid: 90d33167f6645c64faabb84065cc32d5, type: 3}
-  basin: {fileID: 0}
-  basinName: Water basin
+  clip: {fileID: 1827226128182048838, guid: 90d33167f6645c64faabb84065cc32d5, type: 3}
+  landmark: {fileID: 0}
+  landmarkName: Water basin
   triggerDistance: 1.5
   facingAngle: 70
   rearmDistance: 2
-  drinkRepeats: 1
+  repeats: 1
 --- !u!1 &562084620
 GameObject:
   m_ObjectHideFlags: 0
