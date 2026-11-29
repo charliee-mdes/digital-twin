@@ -74,6 +74,8 @@ namespace DigiPhant
         public string CurrentAction { get; private set; } = "Idle";
         public float CurrentSpeed { get; private set; }
         public bool AnimationActive => graph.IsValid();
+        // StudentWork adaptation: one-shot actions (e.g. drinking) that pause travel and replace the gait until they finish.
+        public bool ActionPlaying => actionClip != null;
         DigiPhantController controller;
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
@@ -88,6 +90,10 @@ namespace DigiPhant
         AnimatorCullingMode previousCulling;
         RuntimeAnimatorController previousController;
         float throttle, turn, cycle;
+        AnimationClipPlayable actionPlayable;
+        AnimationClip actionClip;
+        string actionName;
+        float actionTime, actionDuration;
 
         void OnEnable() { controller = GetComponent<DigiPhantController>(); }
         public bool Initialise()
@@ -128,7 +134,7 @@ namespace DigiPhant
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             clips = new[] { idle, walk, run, backward, turnLeft, turnRight, walkLeft ? walkLeft : walk,
                 walkRight ? walkRight : walk, runLeft ? runLeft : run, runRight ? runRight : run };
-            mixer = AnimationMixerPlayable.Create(graph, clips.Length);
+            mixer = AnimationMixerPlayable.Create(graph, clips.Length + 1); // Last input: one-shot action slot.
             playables = new AnimationClipPlayable[clips.Length];
             for (int i = 0; i < clips.Length; i++)
             {
@@ -163,6 +169,24 @@ namespace DigiPhant
         {
             testForward = testSteering = throttle = turn = CurrentSpeed = 0;
             CurrentAction = "Idle";
+            actionClip = null;
+        }
+        // Plays a clip in place, `repeats` times, then blends back to the gait. Returns false if animation is not running.
+        public bool PlayAction(AnimationClip clip, string name, int repeats = 1)
+        {
+            if (clip == null || !graph.IsValid() || ActionPlaying) return false;
+            int slot = clips.Length;
+            if (actionPlayable.IsValid()) { graph.Disconnect(mixer, slot); actionPlayable.Destroy(); }
+            actionPlayable = AnimationClipPlayable.Create(graph, clip);
+            actionPlayable.SetApplyFootIK(false);
+            graph.Connect(actionPlayable, 0, mixer, slot);
+            mixer.SetInputWeight(slot, 0);
+            actionClip = clip;
+            actionName = name;
+            actionTime = 0;
+            actionDuration = clip.length * Mathf.Max(1, repeats);
+            throttle = turn = CurrentSpeed = 0;
+            return true;
         }
         public bool Evaluate(float now, float dt)
         {
@@ -177,7 +201,12 @@ namespace DigiPhant
                 bool turning = steering.TryRead(controller, now, out desiredTurn);
                 valid = moving && turning;
             }
-            if (!valid) { throttle = turn = 0; }
+            if (ActionPlaying)
+            {
+                actionTime += dt;
+                if (actionTime >= actionDuration) actionClip = null;
+            }
+            if (!valid || ActionPlaying) { throttle = turn = 0; }
             else
             {
                 float blend = inputSmoothing <= 0 ? 1 : 1 - Mathf.Exp(-inputSmoothing * dt);
@@ -191,7 +220,7 @@ namespace DigiPhant
                 ? throttle / runThreshold * walkSpeed : Mathf.Lerp(walkSpeed, runSpeed, Mathf.InverseLerp(runThreshold, 1, throttle));
             int action = throttle < 0 ? 3 : throttle > 0 ? (running ? 2 : 1) : turn < 0 ? 4 : turn > 0 ? 5 : 0;
             if (throttle > 0 && Mathf.Abs(turn) > .15f) action = running ? (turn < 0 ? 8 : 9) : (turn < 0 ? 6 : 7);
-            CurrentAction = actions[action];
+            CurrentAction = ActionPlaying ? actionName : actions[action];
             float animationRate = action == 0 ? 1 : throttle != 0
                 ? Mathf.Max(.15f, Mathf.Abs(CurrentSpeed) / (throttle < 0 ? backwardSpeed : running ? runSpeed : walkSpeed))
                 : Mathf.Max(.15f, Mathf.Abs(turn) * turnDegreesPerSecond / 18.75f);
@@ -200,8 +229,14 @@ namespace DigiPhant
             float weightBlend = 1 - Mathf.Exp(-dt / Mathf.Max(.01f, animationBlendSeconds));
             for (int i = 0; i < clips.Length; i++)
             {
-                mixer.SetInputWeight(i, Mathf.Lerp(mixer.GetInputWeight(i), i == action ? 1 : 0, weightBlend));
+                mixer.SetInputWeight(i, Mathf.Lerp(mixer.GetInputWeight(i), !ActionPlaying && i == action ? 1 : 0, weightBlend));
                 playables[i].SetTime(cycle * clips[i].length);
+            }
+            if (actionPlayable.IsValid())
+            {
+                int slot = clips.Length;
+                mixer.SetInputWeight(slot, Mathf.Lerp(mixer.GetInputWeight(slot), ActionPlaying ? 1 : 0, weightBlend));
+                if (ActionPlaying) actionPlayable.SetTime(Mathf.Repeat(actionTime, actionPlayable.GetAnimationClip().length));
             }
             graph.Evaluate(0);
             // The travel parent alone owns world movement. Remove exported motion-node drift.
