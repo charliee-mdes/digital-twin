@@ -32,6 +32,7 @@ namespace StudentWork
         readonly List<Renderer> targetRenderers = new List<Renderer>();
         readonly List<Renderer> toShow = new List<Renderer>();
         readonly Vector3[] points = new Vector3[5];
+        readonly HashSet<Transform> seen = new HashSet<Transform>();
 
         // Attach automatically in scenes that have both DigiPhant locomotion and a Savannah course.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -59,23 +60,34 @@ namespace StudentWork
                 if (locomotion != null) target = locomotion.travelRoot;
             }
             if (occluderRoots.Count == 0) occluderRoots = FindCourseRoots();
-            var seen = new HashSet<Transform>();
-            foreach (var root in occluderRoots)
-                if (root != null)
-                    foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-                    {
-                        // Walk up to the largest ancestor below the root that is still a single object (<= 12 renderers).
-                        Transform owner = r.transform;
-                        while (owner.parent != null && owner.parent != root &&
-                               owner.parent.GetComponentsInChildren<Renderer>(true).Length <= 12)
-                            owner = owner.parent;
-                        if (!seen.Add(owner)) continue;
-                        var parts = owner.GetComponentsInChildren<Renderer>(true);
-                        var bounds = parts[0].bounds;
-                        foreach (var part in parts) bounds.Encapsulate(part.bounds);
-                        if (bounds.size.y >= minimumHeight) groups.Add(new Group { renderers = parts, bounds = bounds });
-                    }
+            foreach (var root in occluderRoots) Collect(root);
             if (target != null) target.GetComponentsInChildren(true, targetRenderers);
+        }
+
+        /// Adds scenery created after Start (e.g. a level swap) to the objects that may be hidden.
+        public void AddOccluders(Transform root)
+        {
+            if (root == null) return;
+            if (!occluderRoots.Contains(root)) occluderRoots.Add(root);
+            Collect(root);
+        }
+
+        void Collect(Transform root)
+        {
+            if (root == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                // Walk up to the largest ancestor below the root that is still a single object (<= 12 renderers).
+                Transform owner = r.transform;
+                while (owner.parent != null && owner.parent != root &&
+                       owner.parent.GetComponentsInChildren<Renderer>(true).Length <= 12)
+                    owner = owner.parent;
+                if (!seen.Add(owner)) continue;
+                var parts = owner.GetComponentsInChildren<Renderer>(true);
+                var bounds = parts[0].bounds;
+                foreach (var part in parts) bounds.Encapsulate(part.bounds);
+                if (bounds.size.y >= minimumHeight) groups.Add(new Group { renderers = parts, bounds = bounds });
+            }
         }
 
         void LateUpdate()
@@ -86,6 +98,7 @@ namespace StudentWork
             float now = Time.time;
             foreach (var g in groups)
             {
+                if (g.renderers[0] == null || !g.renderers[0].gameObject.activeInHierarchy) continue; // e.g. a hidden course
                 var b = g.bounds;
                 if (b.Contains(eye)) continue;
                 b.extents *= boundsScale;
