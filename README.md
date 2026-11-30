@@ -1,24 +1,144 @@
-# digitalTwin — DigiPhant collective digital twin
+# digitalTwin: DigiPhant collective digital twin
 
-Unity 6000.6.10f1 (URP) project in which performers tracked by a webcam
-(MediaPipe, via a local Python bridge) control a rigged elephant.
+A Unity 6000.6.10f1 (URP) project. Performers tracked by a webcam control a rigged
+elephant walking through a savannah course. Tracking uses MediaPipe pose and gesture
+recognition, run by a local Python bridge that Unity starts automatically.
 
-- **Scene to open:** `Assets/StudentWork/Scenes/DigiPhant_Team.unity` (team working copy)
-- **Untouched reference:** `Assets/DigiPhant/Scenes/DigiPhant.unity`
-- **Setup, data path, test results, restore instructions:** [DIGIPHANT_SETUP.md](DIGIPHANT_SETUP.md)
-
-## Links
-
-| Item | Link |
+| Item | Link / value |
 | --- | --- |
-| Project Git repository | _TODO: add remote URL after creating it_ |
-| Final performance video (Google Drive) | _TODO: paste Drive link after upload; check the instructor can view it_ |
+| Project repository | https://github.com/charliee-mdes/digital-twin (default branch `main`) |
 | Instructor starter | https://github.com/kommanderpi/studentstarter.git @ `4e6dab5271c618d1c0bfb2022c41c0d37cd8d69f` |
+| Unity editor | 6000.6.10f1, Universal Render Pipeline |
+| Python | 3.14 (MediaPipe 0.10.35, OpenCV 4.14.0.94) |
+| Tested on | macOS 26, Apple Silicon |
+| Final performance video (Google Drive) | _TODO: paste Drive link after upload; check the instructor can view it_ |
 
 Videos and recording frames are **not** stored in Git. They live in the team's Drive folder.
 
-## Restoring from a fresh checkout
+## Quick start (macOS)
 
-This repository omits the heavy elephant asset, the starter clone and the Python
-environment. Follow **"Reconstruct from a fresh checkout"** in
-[DIGIPHANT_SETUP.md](DIGIPHANT_SETUP.md) before opening the project in Unity.
+### 0. Prerequisites (once per machine)
+
+- **Unity Hub**, signed in, with editor **6000.6.10f1** installed at the default
+  location (`/Applications/Unity/Hub/Editor/6000.6.10f1/`).
+- **Python 3.14** on `PATH` as `python3.14`, from the
+  [python.org installer](https://www.python.org/downloads/) or `brew install python@3.14`.
+- **git** (Xcode Command Line Tools) and a webcam.
+
+### 1. Clone and set up (once per clone)
+
+```sh
+git clone https://github.com/charliee-mdes/digital-twin.git
+cd digital-twin
+Tools/restore_starter.sh
+```
+
+`restore_starter.sh` restores everything Git leaves out, and is safe to re-run:
+
+1. Clones the instructor starter into `DigiPhantStarter/` at the pinned commit.
+2. Copies the elephant asset into `Assets/Elephant` (never overwrites).
+3. Creates the Python environment at `DigiPhantStarter/Tracking/.venv` and installs the pinned packages.
+4. Downloads the MediaPipe gesture model to `Tracking/gesture_recognizer.task`.
+5. Runs the bridge's unit tests.
+
+If `python3.14` is somewhere else, run `PYTHON=/path/to/python3.14 Tools/restore_starter.sh`.
+
+### 2. Open Unity with the script (not Unity Hub)
+
+```sh
+Tools/open_unity_mac.command      # or double-click it in Finder
+```
+
+**Always open the project this way.** If Unity Hub launches the editor, macOS can
+attribute the camera request to Unity Hub, which has no camera permission entry.
+The camera is then silently denied and Unity never appears under
+System Settings → Privacy & Security → Camera. The script launches `Unity.app`
+directly, so macOS asks on behalf of Unity, and the Python bridge Unity starts
+inherits that permission. The script refuses to start if Unity is already open on
+this project, or if step 1 has not been run.
+
+The first open imports the project, which takes several minutes.
+
+### 3. Grant camera permission (once per machine)
+
+1. In Unity, with Play **stopped**, choose **DigiPhant → Student → Request Camera Permission For Unity**.
+2. Click **Allow** in the macOS prompt. The Console should show
+   `Unity camera authorization = True`.
+3. If no prompt appeared or it says `False`: open System Settings → Privacy & Security →
+   Camera, switch **Unity** on, then quit Unity and reopen it with the script.
+
+### 4. Run
+
+1. Open **`Assets/StudentWork/Scenes/DigiPhant_Team.unity`**, the team scene.
+2. Press **Play**. The bridge starts automatically and the webcam preview appears in the Game view.
+3. Choose the group size, select **Camera**, stand in frame, and click **Set neutral pose**.
+   Hold still through the 10-second countdown.
+4. Drive the elephant:
+
+   | Performer's hands | Elephant |
+   | --- | --- |
+   | One thumbs up | Walk |
+   | Two thumbs up | Run |
+   | Thumbs down | Walk backward |
+   | No thumbs, or one up and one down | Stop |
+
+   Lean sideways to steer. Body-part controls (legs, head, trunk, ears, tail) follow
+   the default DigiPhant mapping. Without a camera, use **Test sliders** instead.
+5. Stopping Play also closes the bridge.
+
+## What's in the team scene
+
+- **Savannah course:** a static environment from the starter (`Assets/SavannahCourse`).
+- **Chase camera** that follows the elephant, and **occlusion hiding**, which fades
+  trees and landmarks that block the view.
+- **Landmark actions:** facing the water basin plays *drink*; facing the feeding bush plays *eat*.
+- **Hippo river level:** drinking at the basin swaps the savannah for a river level.
+  Eating at the bush there swaps it back. The level is built at runtime and nothing is saved.
+- **Gesture travel:** thumbs gestures from `Tracking/bridge.py` (see [Tracking/README.md](Tracking/README.md)).
+- **Control panel** split into a live view and settings, with an optional bottom-strip layout.
+- **Recording:** **Record performance** saves `Recordings/<session>/performance.mp4` (ignored by Git).
+
+## Repository layout
+
+| Path | Tracked? | Contents |
+| --- | --- | --- |
+| `Assets/StudentWork/` | yes | Team scene, scripts and editor tools. **Put new work here.** |
+| `Assets/DigiPhant/` | yes | Starter runtime/editor scripts, adapted for this project (gestures, mirrored preview). Reference scene `Scenes/DigiPhant.unity` |
+| `Assets/SavannahCourse/` | yes | Static savannah course package from the starter |
+| `Tracking/` | yes (except `*.task`) | Tracked bridge with gesture recognition and its tests |
+| `Tools/` | yes | `restore_starter.sh` (setup), `open_unity_mac.command` (launch) |
+| `Assets/Elephant/` | no | Elephant asset, restored from the starter |
+| `DigiPhantStarter/` | no | Starter clone: Python environment, pose model, MP4 encoder |
+| `Library/`, `Temp/`, `Logs/`, `UserSettings/` | no | Unity-generated |
+
+## Troubleshooting
+
+- **"Camera stopped… check camera permission" in the preview:** redo step 3. Close other
+  apps using the webcam (Zoom, FaceTime, Photo Booth), then click **Retry**.
+- **Unity isn't listed under Privacy & Security → Camera:** Unity was probably opened from
+  Unity Hub. Quit it and reopen it with `Tools/open_unity_mac.command`. To start the
+  permission over: `tccutil reset Camera com.unity3d.UnityEditor5.x`, then reopen and redo step 3.
+- **"Gesture model missing" or "Python environment missing":** run `Tools/restore_starter.sh`.
+- **Wrong camera:** run the bridge by hand with `--camera 1` (see below), quit it with Q, and
+  update the camera index used in Unity if needed.
+- **No elephant movement:** select **Camera**, then recalibrate. Only one Play session can use
+  UDP ports 5055–5057 at a time.
+- **Pink materials or missing elephant:** `Assets/Elephant` is missing. Run the setup script
+  and let Unity reimport.
+
+Test the camera and bridge without Unity:
+
+```sh
+DigiPhantStarter/Tracking/.venv/bin/python Tracking/bridge.py --people 1 --upper-body-only   # Q to quit
+(cd Tracking && ../DigiPhantStarter/Tracking/.venv/bin/python -m unittest test_bridge test_gestures)
+```
+
+More detail: [Assets/DigiPhant/README.md](Assets/DigiPhant/README.md) (controls, calibration,
+mappings, recording) and [Tracking/README.md](Tracking/README.md) (gesture channel).
+
+## Working on the project
+
+- Work on a feature branch, open a pull request into `main`, and delete the branch after merging.
+- Never open two Unity editors on the same project folder.
+- Save scenes with Play stopped. Commit `.meta` files together with their assets.
+- When `main` changes a scene you have open, choose **Reload** when Unity asks.
