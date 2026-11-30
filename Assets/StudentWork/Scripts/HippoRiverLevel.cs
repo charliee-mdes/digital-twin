@@ -30,6 +30,8 @@ namespace StudentWork
         [Min(0)] public float clearanceAroundElephant = 3;
         public int seed = 20261128;
         public bool IsRiver { get; private set; }
+        /// True while fading out, swapping the level, or fading back in.
+        public bool IsTransitioning => fadeStage != 0;
 
         // Same route as SavannahCourseGenerator layout 4, in course-local coordinates.
         static readonly Vector3[] Route = {

@@ -24,8 +24,14 @@ namespace StudentWork
         [Tooltip("Extra distance the elephant must walk away before the action can play again.")]
         [Min(0)] public float rearmDistance = 2;
         [FormerlySerializedAs("drinkRepeats")] [Min(1)] public int repeats = 1;
+        /// Raised when the action's animation starts.
+        public event Action ActionStarted;
         /// Raised once the action's animation has finished (or been cancelled).
         public event Action ActionFinished;
+        /// True from the moment the action starts until its animation ends.
+        public bool IsPlaying => playing;
+        /// The landmark's world bounds (valid once a landmark is set).
+        public Bounds LandmarkBounds => landmarkBounds;
 
         protected abstract string ActionLabel { get; }
         protected abstract string DefaultLandmarkName { get; }
@@ -85,7 +91,7 @@ namespace StudentWork
             if (gap > triggerDistance || locomotion.ActionPlaying) return;
             Vector3 toLandmark = Vector3.ProjectOnPlane(landmarkBounds.center - root.position, Vector3.up);
             if (Vector3.Angle(forward, toLandmark) > facingAngle) return;
-            if (locomotion.PlayAction(clip, ActionLabel, repeats)) { armed = false; playing = true; }
+            if (locomotion.PlayAction(clip, ActionLabel, repeats)) { armed = false; playing = true; ActionStarted?.Invoke(); }
         }
 
         // Distance on the ground plane from a point to the landmark's footprint (zero inside it).

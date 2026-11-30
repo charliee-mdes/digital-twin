@@ -11,6 +11,7 @@ using UnityEngine.SceneManagement;
 namespace StudentWork
 {
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(200)] // After ActionCamera, so it tests from where the camera really is.
     public class CameraOcclusionHider : MonoBehaviour
     {
         [Tooltip("Elephant travel root; found from DigiPhantLocomotion when empty.")]

@@ -92,6 +92,10 @@ The first open imports the project, which takes several minutes.
 - **Chase camera** that follows the elephant, and **occlusion hiding**, which fades
   trees and landmarks that block the view.
 - **Landmark actions:** facing the water basin plays *drink*; facing the feeding bush plays *eat*.
+- **Action camera:** when the elephant drinks or eats, the camera eases round to a side-on shot
+  of the elephant and the landmark. It holds through the animation and any level swap, then eases
+  back to the follow view. Tune it on the elephant's **Action Camera** component, which is added
+  automatically in Play.
 - **Hippo river level:** drinking at the basin swaps the savannah for a river level.
   Eating at the bush there swaps it back. The level is built at runtime and nothing is saved.
 - **Gesture travel:** thumbs gestures from `Tracking/bridge.py` (see [Tracking/README.md](Tracking/README.md)).
