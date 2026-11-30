@@ -142,11 +142,13 @@ namespace DigiPhant
                 : "MP4 export failed. Frames retained: " + session + ". See RECORDING.md to retry.";
             encoder.Dispose(); encoder = null;
         }
-        public void DrawControls(float width)
+        // StudentWork adaptation: statusStyle lets the panel draw recording status as large as other status text.
+        public void DrawControls(float width, GUIStyle statusStyle = null)
         {
+            statusStyle ??= new GUIStyle(GUI.skin.label) { wordWrap = true };
             if (IsRecording)
             {
-                GUILayout.Label("RECORDING · " + Mathf.FloorToInt(Time.realtimeSinceStartup - started) + " seconds");
+                GUILayout.Label("RECORDING · " + Mathf.FloorToInt(Time.realtimeSinceStartup - started) + " seconds", statusStyle, GUILayout.Width(width));
                 if (GUILayout.Button("Stop recording and save")) StopRecording();
             }
             else
@@ -156,7 +158,7 @@ namespace DigiPhant
                 if (GUILayout.Button("Record performance")) BeginRecording();
                 GUI.enabled = wasEnabled;
             }
-            GUILayout.Label(Status, new GUIStyle(GUI.skin.label) { wordWrap = true }, GUILayout.Width(width));
+            GUILayout.Label(Status, statusStyle, GUILayout.Width(width));
         }
         void OnDisable()
         {

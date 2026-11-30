@@ -321,24 +321,46 @@ namespace DigiPhant
             initialised = false;
             restPose.Clear();
         }
-        public void DrawControls(float width)
+        string DescribeInput(MovementDriver driver)
         {
+            float now = Time.realtimeSinceStartup;
+            var parts = new List<string>();
+            foreach (var source in driver.sources)
+            {
+                if (source == null || Mathf.Abs(source.weight) < .0001f) continue;
+                string name = source.movement + " P" + source.performer + " = ";
+                if (!controller.IsMovementVisible(source.performer, source.movement, now)) parts.Add(name + "not visible");
+                else if (!controller.IsCalibrated) parts.Add(name + "not calibrated");
+                else { controller.TryReadMovement(source.performer, source.movement, now, out float v); parts.Add(name + v.ToString("0.00")); }
+            }
+            return parts.Count == 0 ? "none mapped" : string.Join(", ", parts);
+        }
+        // StudentWork adaptation: the panel is split into live controls (DrawLive) and setup (DrawSettings).
+        public void DrawLive(float width, GUIStyle big)
+        {
+            if (!enableLocomotion) { GUILayout.Label("Locomotion off (Settings)", big, GUILayout.Width(width)); return; }
+            GUILayout.Label(CurrentAction + " · " + Mathf.Abs(CurrentSpeed).ToString("0.0") + " units/s", big, GUILayout.Width(width));
             var label = new GUIStyle(GUI.skin.label) { wordWrap = true };
-            bool selected = GUILayout.Toggle(enableLocomotion, "Enable locomotion");
-            if (selected != enableLocomotion) { enableLocomotion = selected; StopMotion(); }
-            if (!enableLocomotion) return;
-            GUILayout.Label(CurrentAction + " | " + Mathf.Abs(CurrentSpeed).ToString("0.0") + " units/s", label, GUILayout.Width(width));
             if (controller.inputMode == InputMode.TestSliders)
             {
                 GUILayout.Label("Travel: backward / stop / forward", label, GUILayout.Width(width));
                 testForward = GUILayout.HorizontalSlider(testForward, -1, 1);
                 GUILayout.Label("Turn: left / straight / right", label, GUILayout.Width(width));
                 testSteering = GUILayout.HorizontalSlider(testSteering, -1, 1);
-                if (GUILayout.Button("Stop moving")) StopMotion();
             }
-            else GUILayout.Label("Speed and steering use the movement mappings in the Inspector.", label, GUILayout.Width(width));
+            GUILayout.BeginHorizontal();
+            if (controller.inputMode == InputMode.TestSliders && GUILayout.Button("Stop moving")) StopMotion();
             if (GUILayout.Button("Return to starting position")) ResetPosition();
-            GUILayout.Space(8);
+            GUILayout.EndHorizontal();
+        }
+        public void DrawSettings(float width)
+        {
+            var label = new GUIStyle(GUI.skin.label) { wordWrap = true };
+            bool selected = GUILayout.Toggle(enableLocomotion, "Enable locomotion");
+            if (selected != enableLocomotion) { enableLocomotion = selected; StopMotion(); }
+            if (!enableLocomotion || controller.inputMode != InputMode.Camera) return;
+            GUILayout.Label("Speed and steering use the movement mappings in the Inspector.", label, GUILayout.Width(width));
+            GUILayout.Label("Speed input: " + DescribeInput(forward) + "\nSteering input: " + DescribeInput(steering), label, GUILayout.Width(width));
         }
     }
 }

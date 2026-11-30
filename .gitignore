@@ -47,3 +47,7 @@ Thumbs.db
 
 # NOTE: do NOT ignore .meta, .unity, .asset or .cs globally — they are student work.
 # Assets/DigiPhant (small scripts, scene, materials + .meta) IS tracked so adaptations are preserved.
+
+# Tracking: downloaded MediaPipe models (see Tracking/README.md)
+/Tracking/*.task
+/Tracking/*.download
