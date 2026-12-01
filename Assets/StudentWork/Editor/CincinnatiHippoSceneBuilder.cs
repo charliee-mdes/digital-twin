@@ -107,7 +107,8 @@ namespace StudentWork.Editor
                 g.reactionLabel = reaction; g.isFinish = finish;
                 return g;
             }
-            Goal(CincinnatiCourse.Gate, "Break out of the zoo", "The hippo is loose!", "idle", "Roar");
+            // The gate roars only once the hippo's nose is in the gateway (the default 1.5 fires two steps after the start).
+            Goal(CincinnatiCourse.Gate, "Break out of the zoo", "The hippo is loose!", "idle", "Roar").triggerDistance = .2f;
             Goal(CincinnatiCourse.Fountain, "Splash in the fountain", "Splish splash!", "idle2", "Splash");
             Goal(CincinnatiCourse.ChiliParlor, "Visit the chili parlor", "Three-way, extra cheese!", "idle", "Chomp");
             Goal(CincinnatiCourse.RiverRailing, "Reach the river", null, "idle", "Roar", finish: true).facingAngle = 180;
