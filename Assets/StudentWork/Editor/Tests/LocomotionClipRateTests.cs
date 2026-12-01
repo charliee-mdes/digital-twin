@@ -36,6 +36,15 @@ namespace StudentWork.Editor.Tests
         }
 
         [Test]
+        public void WalkClipRateSpeedsWalkAndBackward()
+        {
+            rig.locomotion.walkClipRate = 2;
+            rig.locomotion.testForward = -1;
+            rig.Step();
+            Assert.That(rig.bone.localPosition.x, Is.EqualTo(.2f).Within(.01f), "backward shares the walk rate");
+        }
+
+        [Test]
         public void TurnClipRateSlowsCycle()
         {
             rig.locomotion.turnClipRate = .5f;

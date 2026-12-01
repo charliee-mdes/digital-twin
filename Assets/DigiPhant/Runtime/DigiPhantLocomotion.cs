@@ -59,6 +59,8 @@ namespace DigiPhant
         [Range(0, 20)] public float chaseSmoothing = 5;
         public AnimationClip idle, walk, run, backward, turnLeft, turnRight, walkLeft, walkRight, runLeft, runRight;
         // StudentWork adaptation: lets one walk clip stand in for run, turn and backward (the hippo has only a walk).
+        [Tooltip("Playback-rate multiplier for the walk and backward slots (1 = elephant default).")]
+        [Min(.05f)] public float walkClipRate = 1;
         [Tooltip("Playback-rate multiplier for the run slots (1 = elephant default).")]
         [Min(.05f)] public float runClipRate = 1;
         [Tooltip("Playback-rate multiplier for the turn-in-place slots.")]
@@ -233,7 +235,7 @@ namespace DigiPhant
             float animationRate = action == 0 ? 1 : throttle != 0
                 ? Mathf.Max(.15f, Mathf.Abs(CurrentSpeed) / (throttle < 0 ? backwardSpeed : running ? runSpeed : walkSpeed))
                 : Mathf.Max(.15f, Mathf.Abs(turn) * turnDegreesPerSecond / 18.75f);
-            float slotRate = action == 2 || action >= 8 ? runClipRate : action == 4 || action == 5 ? turnClipRate : 1;
+            float slotRate = action == 2 || action >= 8 ? runClipRate : action == 4 || action == 5 ? turnClipRate : action == 0 ? 1 : walkClipRate;
             cycle += dt * animationRate * slotRate / Mathf.Max(.01f, clips[action].length);
             cycle = Mathf.Repeat(cycle, 1);
             float weightBlend = 1 - Mathf.Exp(-dt / Mathf.Max(.01f, animationBlendSeconds));

@@ -60,6 +60,16 @@ namespace StudentWork
         void Awake() { if (buildOnAwake) Build(); }
         void OnDestroy() => Clear();
 
+        // Buildings, trees and props that block the chase camera fade out, as the savannah's trees do.
+        void Start()
+        {
+            var locomotion = FindFirstObjectByType<DigiPhant.DigiPhantLocomotion>();
+            if (locomotion == null || locomotion.followCamera == null) return;
+            var hider = locomotion.followCamera.GetComponent<CameraOcclusionHider>();
+            if (hider == null) hider = locomotion.followCamera.gameObject.AddComponent<CameraOcclusionHider>();
+            foreach (var root in occluders) hider.AddOccluders(root);
+        }
+
         public Transform Landmark(string name) => landmarks.TryGetValue(name, out var t) ? t : null;
 
         /// Keeps the hippo's centre inside the walkable area. Blocked moves slide along the edge; a hippo that

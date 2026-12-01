@@ -64,6 +64,22 @@ namespace StudentWork.Editor.Tests
         }
 
         [Test]
+        public void StartAttachesOcclusionHidingForBuildings()
+        {
+            var rig = new TestRig();
+            var cam = new GameObject("Cam").AddComponent<Camera>();
+            rig.locomotion.followCamera = cam;
+            try
+            {
+                TestRig.Call(course, "Start");
+                var hider = cam.GetComponent<CameraOcclusionHider>();
+                Assert.IsNotNull(hider);
+                CollectionAssert.IsSubsetOf(course.Occluders, hider.occluderRoots);
+            }
+            finally { rig.Dispose(); Object.DestroyImmediate(cam.gameObject); }
+        }
+
+        [Test]
         public void ClampAllowsLeavingFromOutside()
         {
             // A hippo placed outside the walkable area (e.g. moved in the editor) is never frozen.
