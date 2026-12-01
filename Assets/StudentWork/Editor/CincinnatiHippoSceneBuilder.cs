@@ -117,6 +117,7 @@ namespace StudentWork.Editor
             behaviour.tailBones = new[] { "DEF-tail.001", "DEF-tail.002", "DEF-tail.003", "DEF-tail.004" }
                 .Where(bones.ContainsKey).Select(n => bones[n]).ToArray();
             behaviour.head = bones.TryGetValue("DEF-spine.006", out var head) ? head : null;
+            behaviour.spine = bones.TryGetValue("DEF-spine", out var spine) ? spine : null; // The tail is the root of this rig's spine chain.
 
             Light(loco.followCamera);
             EditorSceneManager.MarkSceneDirty(scene);

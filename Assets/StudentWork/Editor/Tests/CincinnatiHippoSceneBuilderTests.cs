@@ -46,6 +46,7 @@ namespace StudentWork.Editor.Tests
             Assert.AreEqual(4, controls.GetComponents<HippoGoal>().Length);
             Assert.AreEqual(1, controls.GetComponents<HippoGoal>().Count(g => g.isFinish));
             Assert.AreEqual("idle", controls.GetComponent<HippoBehaviour>().yawn.name);
+            Assert.AreEqual("DEF-spine", controls.GetComponent<HippoBehaviour>().spine.name, "tail swish must keep the body still");
 
             // The hippo stands on the ground at the start, about 4.5 units long, facing the gate.
             var renderer = loco.travelRoot.GetComponentInChildren<SkinnedMeshRenderer>();

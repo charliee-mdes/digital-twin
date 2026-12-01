@@ -65,6 +65,28 @@ namespace StudentWork.Editor.Tests
         }
 
         [Test]
+        public void TailSwayDoesNotMoveTheBody()
+        {
+            // The hippo's rig chains tail tip -> tail base -> spine -> head (the tail is the chain's root).
+            var tip = new GameObject("Tail tip").transform; tip.SetParent(rig.motion, false); tip.localPosition = new Vector3(0, .3f, -2.2f);
+            var tailBase = new GameObject("Tail base").transform; tailBase.SetParent(tip, false); tailBase.localPosition = new Vector3(0, .6f, .2f);
+            var spine = new GameObject("Spine").transform; spine.SetParent(tailBase, false); spine.localPosition = new Vector3(0, .1f, .1f);
+            var head = new GameObject("Head").transform; head.SetParent(spine, false); head.localPosition = new Vector3(0, .2f, 4f);
+            behaviour.tailBones = new[] { tip, tailBase };
+            behaviour.spine = spine;
+            behaviour.head = null;
+            behaviour.tailSwayDegrees = 30;
+            rig.locomotion.testForward = .5f;
+            rig.Step();
+            Vector3 headBefore = head.position, tipBefore = tip.position;
+            Quaternion headRotation = head.rotation;
+            behaviour.ApplyFlicks(1.3f);
+            Assert.That(Vector3.Distance(headBefore, head.position), Is.LessThan(1e-4f), "head must not swing with the tail");
+            Assert.That(Quaternion.Angle(headRotation, head.rotation), Is.LessThan(.01f));
+            Assert.That(Mathf.Abs(tip.position.x - tipBefore.x), Is.GreaterThan(.05f), "tail tip should swish sideways");
+        }
+
+        [Test]
         public void TailSwaysOnlyWhileWalking()
         {
             Quaternion rest = tail.rotation;

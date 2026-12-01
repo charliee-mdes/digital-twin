@@ -19,6 +19,9 @@ namespace StudentWork
         [Tooltip("Seconds of standing still before a yawn (random in this range).")]
         public Vector2 yawnDelay = new Vector2(6, 10);
         public Transform[] tailBones = new Transform[0];
+        [Tooltip("First body bone below the tail. In this rig the tail is the root of the spine chain, so the swish\n" +
+                 "puts this bone back where the animation left it, so the body and head stay still.")]
+        public Transform spine;
         public Transform head;
         [Range(0, 45)] public float tailSwayDegrees = 14;
         [Tooltip("Tail swishes per second at walking speed.")]
@@ -61,18 +64,45 @@ namespace StudentWork
             if (locomotion == null || locomotion.ActionPlaying) return;
             Vector3 up = locomotion.travelRoot != null ? locomotion.travelRoot.up : Vector3.up;
             float pace = Mathf.Clamp01(Mathf.Abs(locomotion.CurrentSpeed) / Mathf.Max(.01f, locomotion.walkSpeed));
-            if (pace > 0)
-            {
-                float swing = Mathf.Sin(t * tailSwayRate * Mathf.PI * 2) * tailSwayDegrees * pace;
-                for (int i = 0; i < tailBones.Length; i++)
-                    if (tailBones[i] != null)
-                        tailBones[i].rotation = Quaternion.AngleAxis(swing * (1 + i * .35f) / tailBones.Length * 2, up) * tailBones[i].rotation;
-            }
+            // The tail hangs down, so it swishes like a pendulum: about the hippo's forward axis, through the hip.
+            Vector3 forward = locomotion.travelRoot != null ? locomotion.travelRoot.forward : Vector3.forward;
+            if (pace > 0) SwishTail(Mathf.Sin(t * tailSwayRate * Mathf.PI * 2) * tailSwayDegrees * pace, forward);
             if (head != null && t >= nextShake) { shakeStart = t; nextShake = t + Random.Range(headShakeEvery.x, headShakeEvery.y); }
             float s = t - shakeStart;
             if (head != null && s < .6f)
                 head.rotation = Quaternion.AngleAxis(Mathf.Sin(s * 32) * headShakeDegrees * (1 - s / .6f), up) * head.rotation;
         }
+
+        // Swings the tail about `axis` through the hip, more towards the tip. The hippo's rig chains tail tip -> tail base -> spine
+        // -> head, so rotating a tail bone would swing the whole body; the spine is put back afterwards.
+        void SwishTail(float degrees, Vector3 axis)
+        {
+            int count = tailBones.Length;
+            if (count == 0) return;
+            Vector3 hip = spine != null ? spine.position : tailBones[count - 1] != null ? tailBones[count - 1].position : transform.position;
+            Vector3 spinePosition = spine != null ? spine.position : default;
+            Quaternion spineRotation = spine != null ? spine.rotation : default;
+            var positions = new Vector3[count];
+            var rotations = new Quaternion[count];
+            float reach = .001f;
+            for (int i = 0; i < count; i++) if (tailBones[i] != null) reach = Mathf.Max(reach, Vector3.Distance(tailBones[i].position, hip));
+            for (int i = 0; i < count; i++)
+            {
+                if (tailBones[i] == null) continue;
+                Vector3 p = tailBones[i].position;
+                var turn = Quaternion.AngleAxis(degrees * Mathf.Lerp(.4f, 1, Vector3.Distance(p, hip) / reach), axis);
+                positions[i] = hip + turn * (p - hip);
+                rotations[i] = turn * tailBones[i].rotation;
+            }
+            // Parents first, so setting a child is not undone by moving its parent afterwards.
+            var order = new int[count];
+            for (int i = 0; i < count; i++) order[i] = i;
+            System.Array.Sort(order, (a, b) => Depth(tailBones[a]).CompareTo(Depth(tailBones[b])));
+            foreach (int i in order) if (tailBones[i] != null) tailBones[i].SetPositionAndRotation(positions[i], rotations[i]);
+            if (spine != null) spine.SetPositionAndRotation(spinePosition, spineRotation);
+        }
+
+        static int Depth(Transform t) { int d = 0; for (; t != null; t = t.parent) d++; return d; }
 
         void Update() => Tick(Time.deltaTime);
         void LateUpdate() => ApplyFlicks(Time.time);
