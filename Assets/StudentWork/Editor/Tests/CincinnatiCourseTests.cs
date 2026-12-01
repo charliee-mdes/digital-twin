@@ -80,6 +80,45 @@ namespace StudentWork.Editor.Tests
         }
 
         [Test]
+        public void NoBuildingStandsWhereTheHippoWalks()
+        {
+            // Nothing the hippo's body could touch (0.3 to 2.8 units up) may stand in the walkable area.
+            // Simple shapes (boxes, cylinders, balls) are checked over their whole footprint; merged meshes such
+            // as the fence by their vertices, because their bounds cover the whole zoo.
+            Transform fountain = course.Landmark(CincinnatiCourse.Fountain);
+            foreach (var f in course.GetComponentsInChildren<MeshFilter>())
+            {
+                if (f.transform.IsChildOf(fountain)) continue; // Blocked by its own circle.
+                string name = f.transform.parent.name + "/" + f.name;
+                var b = WorldBounds(f); // Renderer.bounds is stale for objects just made in edit mode.
+                if (b.max.y < .3f || b.min.y > 2.8f) continue;
+                if (f.sharedMesh.vertexCount <= 600) // Built-in primitives.
+                {
+                    for (float x = b.min.x + .05f; x < b.max.x; x += .25f)
+                        for (float z = b.min.z + .05f; z < b.max.z; z += .25f)
+                            Assert.IsFalse(course.IsWalkable(new Vector3(x, 0, z)), name + " stands in the walkable area at " + new Vector2(x, z));
+                    continue;
+                }
+                foreach (var v in f.sharedMesh.vertices)
+                {
+                    Vector3 p = f.transform.TransformPoint(v);
+                    if (p.y < .3f || p.y > 2.8f) continue;
+                    Assert.IsFalse(course.IsWalkable(p), name + " stands in the walkable area at " + new Vector2(p.x, p.z));
+                }
+            }
+        }
+
+        static Bounds WorldBounds(MeshFilter f)
+        {
+            Bounds local = f.sharedMesh.bounds;
+            var b = new Bounds(f.transform.TransformPoint(local.center), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+                b.Encapsulate(f.transform.TransformPoint(local.center + Vector3.Scale(local.extents,
+                    new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
+            return b;
+        }
+
+        [Test]
         public void ClampAllowsLeavingFromOutside()
         {
             // A hippo placed outside the walkable area (e.g. moved in the editor) is never frozen.

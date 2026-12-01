@@ -39,7 +39,8 @@ Tools/restore_starter.sh
 2. Copies the elephant asset into `Assets/Elephant` (never overwrites).
 3. Creates the Python environment at `DigiPhantStarter/Tracking/.venv` and installs the pinned packages.
 4. Downloads the MediaPipe gesture model to `Tracking/gesture_recognizer.task`.
-5. Runs the bridge's unit tests.
+5. Copies the Cincinnati Hippo model in, if you have it (see [Cincinnati Hippo mode](#cincinnati-hippo-mode)).
+6. Runs the bridge's unit tests.
 
 If `python3.14` is somewhere else, run `PYTHON=/path/to/python3.14 Tools/restore_starter.sh`.
 
@@ -101,6 +102,40 @@ The first open imports the project, which takes several minutes.
 - **Gesture travel:** thumbs gestures from `Tracking/bridge.py` (see [Tracking/README.md](Tracking/README.md)).
 - **Control panel** split into a live view and settings, with an optional bottom-strip layout.
 - **Recording:** **Record performance** saves `Recordings/<session>/performance.mp4` (ignored by Git).
+
+## Cincinnati Hippo mode
+
+A separate demo scene: performers drive a hippo out of the fictional **Queen City Zoo**, along a
+downtown street of colourful rowhouses, past a fountain plaza and a chili parlor, to the riverfront.
+The look is a bright cartoon zoo-escape caper (original art; nothing is taken from any film).
+
+**Set up (once per clone).** The hippo is a licensed CGTrader model and is **not in Git**. Get the
+`3d-hippopotamus-model` folder from the team Drive, put it in `~/Downloads` (or set `HIPPO_SOURCE`),
+then run `Tools/restore_starter.sh`. Step `[5/6]` copies it to `Assets/StudentWork/CincinnatiHippo/Model/`.
+
+**Build the scene (once per clone, and after pulling changes to it).** In Unity choose
+**DigiPhant → Student → Build Cincinnati Hippo Scene**. It creates `Assets/StudentWork/Scenes/CincinnatiHippo.unity`
+(also ignored by Git, because it points at your local copy of the model) from the team scene, so the controls
+panel, calibration, camera and recording work the same. **Validate Cincinnati Hippo Scene** checks the wiring.
+
+**Perform.** Press Play, select **Camera**, set the neutral pose, then:
+
+| Performer's hands | Hippo |
+| --- | --- |
+| One thumbs up | Walk |
+| Two thumbs up | Run |
+| Thumbs down | Walk backward |
+| No thumbs | Stop |
+
+Lean sideways to steer. Body-part controls are off for the hippo. It yawns, swishes its tail and
+shakes its head on its own. The **Escape plan** checklist (top right) ticks off: break out of the zoo
+(walk through the gate), splash in the fountain, visit the chili parlor, and reach the river. Reaching
+the river shows the time and a **Restart** button (Restart keeps the calibration). Goals can be done
+in any order; walk up to each landmark and face it.
+
+Code: `Assets/StudentWork/Scripts/CincinnatiHippo/` (course, goals, game overlay, hippo behaviour),
+`Assets/StudentWork/Editor/CincinnatiHippoSceneBuilder.cs` and `HippoModelImporter.cs`. Tests: Unity Test
+Runner → EditMode (`Assets/StudentWork/Editor/Tests/`).
 
 ## Repository layout
 

@@ -31,8 +31,11 @@ namespace StudentWork
             Rect.MinMaxRect(-8.5f, -2f, 8.5f, 10f),        // Fountain plaza
             Rect.MinMaxRect(-20f, 19f, 20f, 24.5f),        // Riverfront promenade
         };
-        static readonly Vector2 FountainCentre = new Vector2(0, 4);
-        const float FountainBlock = 4.6f; // Basin radius plus room for the hippo's head.
+        static readonly Vector2 FountainCentre = new Vector2(0, 4), PoolCentre = new Vector2(-5, -27.5f);
+        // Blocked circles: centre and radius (the scenery's radius plus room for the hippo's head).
+        static readonly (Vector2 centre, float radius)[] Blocked = { (FountainCentre, 4.6f), (PoolCentre, 5.6f), (new Vector2(5.5f, -21), 1.5f) };
+        // Blocked rectangles inside walkable areas: the keeper shed and the crate stack.
+        static readonly Rect[] BlockedRects = { Rect.MinMaxRect(4.9f, -33.5f, 11f, -28.4f), Rect.MinMaxRect(6.1f, -24f, 10f, -20.4f) };
 
         // Palette: bright, saturated, cartoon caper.
         static readonly Color Grass = CourseKit.Hex("6CBF4A"), Dirt = CourseKit.Hex("C9A16B"), Water = CourseKit.Hex("3FA9E0"),
@@ -90,7 +93,8 @@ namespace StudentWork
         {
             Vector3 p = transform.InverseTransformPoint(world);
             var flat = new Vector2(p.x, p.z);
-            if ((flat - FountainCentre).sqrMagnitude < FountainBlock * FountainBlock) return false;
+            foreach (var (centre, radius) in Blocked) if ((flat - centre).sqrMagnitude < radius * radius) return false;
+            foreach (var r in BlockedRects) if (r.Contains(flat)) return false;
             foreach (var r in Walkable) if (r.Contains(flat)) return true;
             return false;
         }
@@ -134,13 +138,13 @@ namespace StudentWork
         void BuildGround()
         {
             var g = kit.Group(root, "Ground");
-            kit.Box(g, "Grass", new Vector3(0, -.05f, 0), new Vector3(320, .1f, 320), Grass);
+            kit.Box(g, "Grass", new Vector3(0, -.05f, -66.5f), new Vector3(320, .1f, 187), Grass); // Ends at the river wall (z = 27).
             kit.Box(g, "Enclosure dirt", new Vector3(0, .005f, -26.5f), new Vector3(24, .02f, 17), Dirt);
             kit.Box(g, "Street", new Vector3(0, .01f, 2), new Vector3(12, .02f, 38), Asphalt);
             kit.Box(g, "Sidewalk west", new Vector3(-7, .06f, 2), new Vector3(2, .12f, 38), Sidewalk);
             kit.Box(g, "Sidewalk east", new Vector3(7, .06f, 2), new Vector3(2, .12f, 38), Sidewalk);
-            kit.Box(g, "Plaza", new Vector3(0, .07f, 4), new Vector3(24, .14f, 14), Brick);
-            kit.Box(g, "Promenade", new Vector3(0, .07f, 23), new Vector3(52, .14f, 8), Stone);
+            kit.Box(g, "Plaza", new Vector3(0, .02f, 4), new Vector3(24, .04f, 14), Brick); // Just above the street: the hippo walks at y = 0.
+            kit.Box(g, "Promenade", new Vector3(0, .02f, 23), new Vector3(52, .04f, 8), Stone);
             var dashes = new CourseKit.Batch();
             for (float z = -15; z < -4; z += 3) kit.AddBox(dashes, new Vector3(0, .025f, z), new Vector3(.25f, .01f, 1.5f));
             for (float z = 12; z < 19; z += 3) kit.AddBox(dashes, new Vector3(0, .025f, z), new Vector3(.25f, .01f, 1.5f));
@@ -157,13 +161,13 @@ namespace StudentWork
             var zoo = kit.Group(root, "Queen City Zoo");
             occluders.Add(zoo);
             // Pool with a rocky rim, to the hippo's left at the start.
-            var pool = kit.Group(zoo, "Hippo pool", new Vector3(-5, 0, -27.5f));
+            var pool = kit.Group(zoo, "Hippo pool", new Vector3(PoolCentre.x, 0, PoolCentre.y));
             kit.Cylinder(pool, "Water", new Vector3(0, .015f, 0), 3.8f, .02f, Water, .85f);
             kit.Cylinder(pool, "Mud rim", new Vector3(0, .01f, 0), 4.4f, .015f, CourseKit.Hex("8A6A45"));
             for (int i = 0; i < 14; i++)
             {
                 float a = i / 14f * Mathf.PI * 2 + Next() * .2f, s = .5f + Next() * .5f;
-                kit.Ball(pool, "Rim rock", new Vector3(Mathf.Cos(a) * 4.3f, s * .2f, Mathf.Sin(a) * 4.3f), new Vector3(s * 1.3f, s * .7f, s), Rock);
+                kit.Ball(pool, "Rim rock", new Vector3(Mathf.Cos(a) * 4f, s * .2f, Mathf.Sin(a) * 4f), new Vector3(s * 1.3f, s * .7f, s), Rock);
             }
             var pads = new CourseKit.Batch();
             for (int i = 0; i < 7; i++)
@@ -190,7 +194,7 @@ namespace StudentWork
             kit.Merge(zoo, "Fence", fence, ZooGreen);
 
             // Sign by the pool.
-            var sign = kit.Group(zoo, "Hippo pool sign", new Vector3(-9.5f, 0, -21.5f), -30);
+            var sign = kit.Group(zoo, "Hippo pool sign", new Vector3(-12.2f, 0, -21), -60);
             kit.Box(sign, "Post L", new Vector3(-1.2f, 1, 0), new Vector3(.15f, 2, .15f), Trunk);
             kit.Box(sign, "Post R", new Vector3(1.2f, 1, 0), new Vector3(.15f, 2, .15f), Trunk);
             kit.Box(sign, "Board", new Vector3(0, 2, 0), new Vector3(3.2f, 1.2f, .12f), ZooGreen);
@@ -210,9 +214,8 @@ namespace StudentWork
             kit.Cylinder(bucket, "Bucket", Vector3.zero, .35f, .55f, CourseKit.Hex("E63946"));
             kit.Ball(bucket, "Cabbage", new Vector3(0, .6f, 0), Vector3.one * .4f, LeafLight);
 
-            Tree(zoo, new Vector3(-10, 0, -33), 1.2f);
-            Tree(zoo, new Vector3(10.5f, 0, -26), 1f);
-            Tree(zoo, new Vector3(-10.5f, 0, -24), .9f);
+            Tree(zoo, new Vector3(-14, 0, -33), 1.2f);
+            Tree(zoo, new Vector3(14, 0, -27), 1f);
             // Zoo grounds beyond the fence: hedges and trees.
             for (float x = -30; x <= 30; x += 6) Tree(zoo, new Vector3(x + (Next() - .5f) * 2, 0, -40 - Next() * 4), .9f + Next() * .5f);
             for (float z = -36; z <= -20; z += 6) { Tree(zoo, new Vector3(-17 - Next() * 3, 0, z), 1); Tree(zoo, new Vector3(17 + Next() * 3, 0, z), 1); }
@@ -230,7 +233,7 @@ namespace StudentWork
             kit.Label(gate, "QUEEN CITY ZOO", new Vector3(0, 6.3f, -.28f), 0, .9f, Yellow);
             kit.Label(gate, "QUEEN CITY ZOO", new Vector3(0, 6.3f, .28f), 180, .9f, Yellow);
             var hanging = new CourseKit.Batch();
-            GateLeaf(hanging, Matrix4x4.TRS(new Vector3(-4, 0, 0), Quaternion.Euler(0, -75, 8), Vector3.one));
+            GateLeaf(hanging, Matrix4x4.TRS(new Vector3(-4, 0, 0), Quaternion.Euler(0, -100, 8), Vector3.one));
             kit.Merge(gate, "Hanging gate", hanging, Iron);
             var flat = new CourseKit.Batch();
             GateLeaf(flat, Matrix4x4.TRS(new Vector3(4.6f, .12f, 2.5f), Quaternion.Euler(-88, 20, 0), Vector3.one));
@@ -284,7 +287,7 @@ namespace StudentWork
                     LampPost(street, new Vector3(x, .12f, z));
                 }
             int car = 0;
-            foreach (var spot in new[] { new Vector3(-5.1f, 0, -10), new Vector3(5.1f, 0, -6.5f), new Vector3(-5.1f, 0, 15), new Vector3(5.1f, 0, 18.5f) })
+            foreach (var spot in new[] { new Vector3(-5.1f, 0, -10), new Vector3(5.1f, 0, -6.5f), new Vector3(-5.1f, 0, 15) })
                 Car(street, spot, CarColours[car++ % CarColours.Length]);
             var sign = kit.Group(street, "Street sign", new Vector3(-7.2f, .12f, -3.6f));
             kit.Cylinder(sign, "Pole", Vector3.zero, .05f, 3, Iron);
@@ -308,7 +311,7 @@ namespace StudentWork
             kit.Box(c, "Windows", new Vector3(0, 1.27f, -.2f), new Vector3(1.64f, .4f, 1.9f), Glass, 0, .9f);
             foreach (float x in new[] { -.85f, .85f })
                 foreach (float z in new[] { -1.3f, 1.3f })
-                    kit.Shape(c, "Wheel", Resources.GetBuiltinResource<Mesh>("Cylinder.fbx"), new Vector3(x, .35f, z),
+                    kit.Shape(c, "Wheel", kit.CylinderMesh, new Vector3(x, .35f, z),
                         new Vector3(.7f, .12f, .7f), kit.Mat(Iron), Quaternion.Euler(0, 0, 90));
             kit.Ball(c, "Headlight", new Vector3(-.55f, .7f, 2.0f), Vector3.one * .22f, White, true);
             kit.Ball(c, "Headlight", new Vector3(.55f, .7f, 2.0f), Vector3.one * .22f, White, true);
@@ -318,7 +321,7 @@ namespace StudentWork
         void BuildPlaza()
         {
             var plaza = kit.Group(root, "Plaza");
-            var fountain = kit.Group(plaza, Fountain, new Vector3(FountainCentre.x, .14f, FountainCentre.y));
+            var fountain = kit.Group(plaza, Fountain, new Vector3(FountainCentre.x, .04f, FountainCentre.y));
             landmarks[Fountain] = fountain;
             kit.Cylinder(fountain, "Basin wall", Vector3.zero, 2.6f, .7f, Stone);
             kit.Cylinder(fountain, "Basin water", new Vector3(0, .02f, 0), 2.35f, .66f, Water, .9f);
@@ -336,16 +339,16 @@ namespace StudentWork
             }
             var props = kit.Group(plaza, "Plaza props");
             occluders.Add(props);
-            foreach (var p in new[] { new Vector3(-9.5f, .14f, -1), new Vector3(9.5f, .14f, -1), new Vector3(-9.5f, .14f, 9), new Vector3(9.5f, .14f, 9) })
+            foreach (var p in new[] { new Vector3(-9.5f, .04f, -1), new Vector3(9.5f, .04f, -1), new Vector3(-9.5f, .04f, 9), new Vector3(9.5f, .04f, 9) })
                 LampPost(props, p);
-            foreach (var (p, yaw) in new[] { (new Vector3(-9.6f, .14f, 4), 90f), (new Vector3(9.6f, .14f, 4), -90f) })
+            foreach (var (p, yaw) in new[] { (new Vector3(-9.6f, .04f, 4), 90f), (new Vector3(9.6f, .04f, 4), -90f) })
             {
                 var bench = kit.Group(props, "Bench", p, yaw);
                 kit.Box(bench, "Seat", new Vector3(0, .45f, 0), new Vector3(2.2f, .12f, .6f), CourseKit.Hex("9C6B3C"));
                 kit.Box(bench, "Back", new Vector3(0, .8f, .28f), new Vector3(2.2f, .5f, .08f), CourseKit.Hex("9C6B3C"));
                 kit.Box(bench, "Legs", new Vector3(0, .22f, 0), new Vector3(2, .44f, .5f), Iron);
             }
-            foreach (var p in new[] { new Vector3(-10.5f, .14f, 1.5f), new Vector3(10.5f, .14f, 6.5f), new Vector3(-10.5f, .14f, 6.5f), new Vector3(10.5f, .14f, 1.5f) })
+            foreach (var p in new[] { new Vector3(-10.5f, .04f, 1.5f), new Vector3(10.5f, .04f, 6.5f), new Vector3(-10.5f, .04f, 6.5f), new Vector3(10.5f, .04f, 1.5f) })
             {
                 var planter = kit.Group(props, "Planter", p);
                 kit.Box(planter, "Box", new Vector3(0, .35f, 0), new Vector3(1.2f, .7f, 1.2f), Brick);
@@ -382,16 +385,16 @@ namespace StudentWork
             // Riverfront flanks, facing the river.
             for (int i = 0; i < 4; i++)
             {
-                Rowhouse(houses, new Vector3(-24 + i * 4, 0, 18), 0, 4, 3 + i % 2, Next(), null);
-                Rowhouse(houses, new Vector3(12 + i * 4, 0, 18), 0, 4, 2 + (i + 1) % 2 + 1, Next(), i == 2 ? "BOAT TOURS" : null);
+                Rowhouse(houses, new Vector3(-24 + i * 4, 0, 17.6f), 0, 4, 3 + i % 2, Next(), null);
+                Rowhouse(houses, new Vector3(12 + i * 4, 0, 17.6f), 0, 4, 2 + (i + 1) % 2 + 1, Next(), i == 2 ? "BOAT TOURS" : null);
             }
         }
 
-        // One rowhouse. Local frame: facade on z = 0 facing -z... rotated by `yaw` so it faces the street.
+        // One rowhouse. Local frame: the facade is on z = 0 and +z points out of it (towards the street);
+        // the building extends to -z. `yaw` turns local +z to face the street (90 = +x, -90 = -x, 0 = +z).
         void Rowhouse(Transform parent, Vector3 facadeCentre, float yaw, float width, int storeys, Color colour, string shop)
         {
-            // Local frame: +z points out of the facade, towards the viewer; the building extends to -z.
-            var h = kit.Group(parent, shop != null ? "Rowhouse " + shop : "Rowhouse", facadeCentre, yaw - 180);
+            var h = kit.Group(parent, shop != null ? "Rowhouse " + shop : "Rowhouse", facadeCentre, yaw);
             const float storey = 2.6f, depth = 8;
             float height = storey * storeys + .6f;
             kit.Box(h, "Body", new Vector3(0, height / 2, -depth / 2), new Vector3(width - .1f, height, depth), colour);
@@ -430,6 +433,7 @@ namespace StudentWork
         {
             var patio = kit.Group(root, ChiliParlor, new Vector3(6.9f, .12f, 14.5f));
             landmarks[ChiliParlor] = patio;
+            occluders.Add(patio); // The umbrellas sit where the chase camera passes on the way to the river.
             var board = kit.Group(patio, "Sandwich board", new Vector3(-.55f, 0, -2.3f), 90);
             kit.Box(board, "Board", new Vector3(0, .55f, 0), new Vector3(.9f, 1.1f, .08f), Iron);
             kit.Label(board, "3-WAY", new Vector3(0, .75f, -.05f), 0, .22f, Yellow);
@@ -440,10 +444,10 @@ namespace StudentWork
                 kit.Cylinder(table, "Leg", Vector3.zero, .05f, .75f, Iron);
                 kit.Cylinder(table, "Top", new Vector3(0, .75f, 0), .45f, .05f, White);
                 kit.Cylinder(table, "Umbrella pole", Vector3.zero, .03f, 2.2f, Iron);
-                kit.Shape(table, "Umbrella", Resources.GetBuiltinResource<Mesh>("Sphere.fbx"), new Vector3(0, 2.2f, 0),
+                kit.Shape(table, "Umbrella", kit.SphereMesh, new Vector3(0, 2.2f, 0),
                     new Vector3(1.8f, .45f, 1.8f), kit.Mat(i == 0 ? CourseKit.Hex("E63946") : Yellow), Quaternion.identity);
                 var bowl = kit.Group(table, "Chili bowl", new Vector3(0, .8f, 0));
-                kit.Cylinder(bowl, "Bowl", Vector3.zero, .14f, .07f, White);
+                kit.Cylinder(bowl, "Bowl", Vector3.zero, .04f, .07f, White);
                 kit.Ball(bowl, "Cheese", new Vector3(0, .08f, 0), new Vector3(.24f, .08f, .24f), CourseKit.Hex("FFB627"));
             }
         }
@@ -452,16 +456,16 @@ namespace StudentWork
         void BuildRiverfront()
         {
             var front = kit.Group(root, "Riverfront");
-            var railing = kit.Group(front, RiverRailing, new Vector3(0, .14f, 27));
+            var railing = kit.Group(front, RiverRailing, new Vector3(0, .04f, 27));
             landmarks[RiverRailing] = railing;
             var rails = new CourseKit.Batch();
             for (float x = -26; x <= 26; x += 2) kit.AddBox(rails, new Vector3(x, .55f, 0), new Vector3(.12f, 1.1f, .12f));
             foreach (float y in new[] { .5f, 1.05f }) kit.AddBox(rails, new Vector3(0, y, 0), new Vector3(52, .08f, .08f));
             kit.Merge(railing, "Railing", rails, Iron);
             kit.Box(front, "River wall", new Vector3(0, -.5f, 27.4f), new Vector3(52, 1.2f, .8f), Stone);
-            kit.Box(front, "River", new Vector3(0, -.35f, 75), new Vector3(400, .1f, 95), Water, 0, .9f);
+            kit.Box(front, "River", new Vector3(0, -.35f, 75), new Vector3(400, .1f, 95), CourseKit.Hex("2B7BC0"), 0, .7f);
             kit.Box(front, "Far bank", new Vector3(0, -.1f, 135), new Vector3(400, .4f, 30), Grass);
-            var welcome = kit.Group(front, "Riverfront sign", new Vector3(-12, .14f, 25.8f));
+            var welcome = kit.Group(front, "Riverfront sign", new Vector3(-12, .04f, 25.8f));
             kit.Box(welcome, "Board", new Vector3(0, 1.3f, 0), new Vector3(4, .9f, .1f), BridgeBlue);
             kit.Box(welcome, "Post", new Vector3(0, .45f, 0), new Vector3(.15f, .9f, .15f), Iron);
             kit.Label(welcome, "RIVERFRONT", new Vector3(0, 1.3f, -.07f), 0, .45f, White);
@@ -484,7 +488,7 @@ namespace StudentWork
             kit.Box(boat, "Upper deck", new Vector3(-.5f, 2.2f, 0), new Vector3(4, .8f, 2.4f), White);
             kit.Cylinder(boat, "Stack L", new Vector3(1.6f, 2.6f, -.6f), .22f, 2, Iron);
             kit.Cylinder(boat, "Stack R", new Vector3(1.6f, 2.6f, .6f), .22f, 2, Iron);
-            kit.Shape(boat, "Paddle wheel", Resources.GetBuiltinResource<Mesh>("Cylinder.fbx"), new Vector3(-5, .9f, 0),
+            kit.Shape(boat, "Paddle wheel", kit.CylinderMesh, new Vector3(-5, .9f, 0),
                 new Vector3(2, .9f, 2), kit.Mat(CourseKit.Hex("E63946")), Quaternion.Euler(90, 0, 0));
         }
 

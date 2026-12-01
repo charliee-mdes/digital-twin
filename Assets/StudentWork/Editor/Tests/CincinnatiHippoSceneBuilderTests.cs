@@ -56,6 +56,9 @@ namespace StudentWork.Editor.Tests
             Assert.That(bounds.size.z, Is.EqualTo(4.5f).Within(.3f));
             Assert.That(bounds.min.y, Is.EqualTo(0).Within(.05f));
             Assert.That(loco.travelRoot.position.z, Is.EqualTo(-24).Within(.01f));
+            var eyes = loco.travelRoot.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Sphere.001");
+            Assert.AreEqual("DEF-spine.006", eyes.parent.name, "eyes must follow the head");
+            Assert.IsTrue(eyes.gameObject.activeSelf);
         }
     }
 }

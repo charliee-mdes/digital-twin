@@ -12,14 +12,18 @@ namespace StudentWork
         readonly Dictionary<(Color, float, bool), Material> materials = new Dictionary<(Color, float, bool), Material>();
         readonly Shader lit;
         readonly Mesh cube, cylinder, sphere;
+        public Mesh CylinderMesh => cylinder;
+        public Mesh SphereMesh => sphere;
         readonly Font font;
+        Material textMaterial;
 
         public CourseKit()
         {
             lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit") ?? Shader.Find("Standard");
             cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-            cylinder = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
-            sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            // The "New-" meshes are the ones GameObject > 3D Object uses: radius 0.5 (the others are radius 1).
+            cylinder = Resources.GetBuiltinResource<Mesh>("New-Cylinder.fbx");
+            sphere = Resources.GetBuiltinResource<Mesh>("New-Sphere.fbx");
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
 
@@ -97,19 +101,34 @@ namespace StudentWork
             mesh.alignment = TextAlignment.Center;
             mesh.fontStyle = FontStyle.Bold;
             mesh.color = color;
-            t.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            t.GetComponent<MeshRenderer>().sharedMaterial = TextMaterial();
             t.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             return mesh;
         }
+
+        // Depth-tested font material (the font's own material draws through walls); falls back to it if missing.
+        Material TextMaterial()
+        {
+            if (textMaterial != null) return textMaterial;
+            var shader = Shader.Find("StudentWork/Text3D");
+            if (shader == null) return textMaterial = font.material;
+            textMaterial = Track(new Material(shader) { name = "Course text", mainTexture = font.material.mainTexture });
+            Font.textureRebuilt += OnFontRebuilt; // The dynamic font swaps its texture when it adds characters.
+            return textMaterial;
+        }
+
+        void OnFontRebuilt(Font f) { if (f == font && textMaterial != null) textMaterial.mainTexture = f.material.mainTexture; }
 
         T Track<T>(T o) where T : Object { created.Add(o); return o; }
 
         public void DestroyAll()
         {
+            Font.textureRebuilt -= OnFontRebuilt;
             foreach (var o in created)
                 if (o != null) { if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o); }
             created.Clear();
             materials.Clear();
+            textMaterial = null;
         }
     }
 }
