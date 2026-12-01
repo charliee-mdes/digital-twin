@@ -79,8 +79,6 @@ namespace StudentWork.Editor
             var hippo = (GameObject)PrefabUtility.InstantiatePrefab(model, travel);
             hippo.name = "Hippo";
             FitHippo(hippo.transform);
-            var stray = hippo.transform.Find("Sphere.001");
-            if (stray != null) stray.gameObject.SetActive(false); // A flat helper disc exported with the model.
             var animator = hippo.GetComponent<Animator>();
             if (animator == null) animator = hippo.AddComponent<Animator>(); // Unity null: `??` would not work here.
             animator.applyRootMotion = false;
