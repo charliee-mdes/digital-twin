@@ -72,6 +72,12 @@ The user picked **B**.
 
 - Copied to `Assets/StudentWork/CincinnatiHippo/Model/` (FBX + the 5 textures from `Texture.zip`;
   the `.blend` and `.obj` are not needed).
+- **Kept out of Git** (user decision: the repo is public and the CGTrader licence forbids
+  redistribution). `Model/` is git-ignored, like `Assets/Elephant`. `Tools/restore_starter.sh`
+  gets an optional step that copies it in from `HIPPO_SOURCE` (default
+  `~/Downloads/3d-hippopotamus-model`), and skips with a note when absent. Teammates get the files
+  from the team Drive. Import settings live in code (an `AssetPostprocessor`), so they apply on any
+  clone without committing the model's `.meta` files.
 - Import: Generic rig, clips split by take name, walk and idles set to loop, root motion off
   (locomotion moves `travelRoot` itself, as for the elephant).
 - A URP Lit material built from the albedo, normal, metallic-smoothness and AO maps.
