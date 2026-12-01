@@ -45,5 +45,14 @@ namespace StudentWork.Editor.Tests
             // Turn rate at full steer: 60 deg/s / 18.75 = 3.2 cycles-per-clip-length; 0.1 s * 3.2 * 0.5.
             Assert.That(rig.bone.localPosition.x, Is.EqualTo(.16f).Within(.01f));
         }
+
+        [Test]
+        public void ConstrainTravelIsApplied()
+        {
+            rig.locomotion.constrainTravel = (from, to) => new UnityEngine.Vector3(from.x, to.y, System.Math.Min(to.z, .05f));
+            rig.locomotion.testForward = 1;
+            for (int i = 0; i < 5; i++) rig.Step();
+            Assert.That(rig.root.transform.position.z, Is.EqualTo(.05f).Within(.001f));
+        }
     }
 }

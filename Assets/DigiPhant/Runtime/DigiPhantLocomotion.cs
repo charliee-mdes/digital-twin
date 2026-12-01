@@ -65,6 +65,8 @@ namespace DigiPhant
         [Min(.05f)] public float turnClipRate = 1;
         [Tooltip("Play the backward slot's clip in reverse (use the walk clip as backward).")]
         public bool reverseBackwardClip;
+        /// StudentWork adaptation: optional (from, to) => allowed destination, applied after the stage radius (e.g. course walls).
+        public Func<Vector3, Vector3, Vector3> constrainTravel;
         public MovementDriver forward = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.LeftHandHeight } } };
         public MovementDriver steering = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.Lean } } };
         [Min(.01f)] public float walkSpeed = 1.8f;
@@ -262,6 +264,7 @@ namespace DigiPhant
                     CurrentAction += " · stage edge";
                 }
             }
+            if (constrainTravel != null) destination = constrainTravel(travelRoot.position, destination);
             destination.y = startPosition.y;
             travelRoot.position = destination;
             if (followElephant && followCamera)
