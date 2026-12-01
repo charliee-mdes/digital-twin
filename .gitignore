@@ -51,3 +51,7 @@ Thumbs.db
 # Tracking: downloaded MediaPipe models (see Tracking/README.md)
 /Tracking/*.task
 /Tracking/*.download
+
+# --- Cincinnati Hippo model: licensed asset, restored by Tools/restore_starter.sh (team Drive) ---
+/Assets/StudentWork/CincinnatiHippo/Model/
+/Assets/StudentWork/CincinnatiHippo/Model.meta
