@@ -64,7 +64,8 @@ namespace StudentWork
             ready = true;
         }
 
-        Transform FindLandmark()
+        /// Finds the landmark when none is assigned; subclasses outside the savannah override this.
+        protected virtual Transform FindLandmark()
         {
             foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
                 if (root.name.StartsWith("Savannah Course"))
@@ -72,6 +73,9 @@ namespace StudentWork
                         if (t.name.EndsWith(LandmarkName)) return t;
             return null;
         }
+
+        /// Lets the action play again on the next visit (e.g. after the elephant is moved back to the start).
+        public void Rearm() { armed = true; playing = false; }
 
         void Update()
         {

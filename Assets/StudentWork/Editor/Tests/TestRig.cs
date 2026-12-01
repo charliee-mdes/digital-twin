@@ -50,6 +50,19 @@ namespace StudentWork.Editor.Tests
         /// One locomotion step of `dt` seconds (Evaluate clamps dt to 0.1).
         public void Step(float dt = .1f) => locomotion.Evaluate(Time.realtimeSinceStartup, dt);
 
+        /// Calls a Unity message (Start, Update, OnEnable...) directly: edit-mode tests don't get them, and
+        /// SendMessage asserts outside Play mode.
+        public static void Call(object target, string method)
+        {
+            for (var type = target.GetType(); type != null; type = type.BaseType)
+            {
+                var m = type.GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly, null, System.Type.EmptyTypes, null);
+                if (m != null) { m.Invoke(target, null); return; }
+            }
+            throw new System.MissingMethodException(target.GetType().Name, method);
+        }
+
         public void Dispose()
         {
             locomotion.StopAnimation();

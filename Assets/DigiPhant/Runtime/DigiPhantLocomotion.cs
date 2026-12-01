@@ -297,14 +297,15 @@ namespace DigiPhant
         {
             if (followCamera) followCamera.transform.SetPositionAndRotation(cameraStart, cameraStartRotation);
         }
-        public void ResetPosition()
+        // StudentWork adaptation: recalibrate = false keeps the performers' neutral pose (used by game restarts).
+        public void ResetPosition(bool recalibrate = true)
         {
             if (!Initialise()) return;
             StopMotion();
             travelRoot.SetPositionAndRotation(startPosition, startRotation);
             if (followElephant && cameraFollowMode == CameraFollowMode.Chase) UpdateChaseCamera(0);
             else RestoreCamera();
-            controller.InvalidateCalibration();
+            if (recalibrate) controller.InvalidateCalibration();
         }
         public void StopAnimation()
         {
