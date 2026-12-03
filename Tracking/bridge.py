@@ -204,6 +204,22 @@ def encode_preview(frame, cv2):
     return None
 
 
+def open_working_camera(cv2, preferred, max_index=4, attempts=20):
+    """Open the preferred camera, falling back to others when it delivers no frames
+    (e.g. an iPhone Continuity Camera listed first but not streaming)."""
+    for index in [preferred] + [i for i in range(max_index) if i != preferred]:
+        camera = cv2.VideoCapture(index)
+        if camera.isOpened():
+            for _ in range(attempts):
+                if camera.read()[0]:
+                    if index != preferred:
+                        print(f'Camera {preferred} gave no frames; using camera {index}.')
+                    return camera
+                time.sleep(.1)
+        camera.release()
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--people', type=int, choices=(1, 2, 3, 4), default=3)
@@ -241,9 +257,9 @@ def main():
         min_tracking_confidence=.5)
     hold = GestureHold(args.gesture_hold)
     tracker = PerformerTracker(args.people)
-    camera = cv2.VideoCapture(args.camera)
-    if not camera.isOpened():
-        raise SystemExit('Camera could not open. Check permissions or try --camera 1.')
+    camera = open_working_camera(cv2, args.camera)
+    if camera is None:
+        raise SystemExit('No camera delivered frames. Check camera permission.')
     sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         sender.bind(('127.0.0.1', args.port + 1))
