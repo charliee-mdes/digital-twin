@@ -2,7 +2,9 @@
 
 StudentWork copy of DigiPhantStarter/Tracking/bridge.py (starter commit 4e6dab5),
 extended with MediaPipe's gesture recognizer. Each performer gets a seventh
-channel, ThumbsGesture: 0.5 for one thumbs up, 1 for two, -1 for thumbs down.
+channel, ThumbsGesture: 0.5 for one thumbs up, 1 for two, -1 for thumbs down,
+and an eighth, HeadShift: the nose's sideways offset from the shoulders' midpoint,
+in shoulder widths (positive towards the image's right, like Lean).
 """
 import argparse
 import contextlib
@@ -14,7 +16,7 @@ from pathlib import Path
 import socket
 import time
 
-FEATURES = ('LeftHandHeight', 'RightHandHeight', 'LeftFootLift', 'RightFootLift', 'Lean', 'ArmSpread', 'ThumbsGesture')
+FEATURES = ('LeftHandHeight', 'RightHandHeight', 'LeftFootLift', 'RightFootLift', 'Lean', 'ArmSpread', 'ThumbsGesture', 'HeadShift')
 MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task'
 GESTURE_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task'
 STARTER_TRACKING = Path(__file__).resolve().parent.parent / 'DigiPhantStarter' / 'Tracking'
@@ -52,6 +54,18 @@ def extract_features(landmarks, upper_body_only=False):
            (shoulder[0] - hip[0]) / scale,
            abs(xy(15)[0] - xy(16)[0]) / (2 * scale)]
     return hip, [max(-3, min(3, v)) for v in raw], [quality(g) for g in groups]
+
+
+def head_shift(landmarks):
+    """(value, confidence) for HeadShift: nose x minus the shoulders' midpoint x, in shoulder widths.
+
+    Works the same with or without the lower body in view. Positive is towards the image's right,
+    the same direction as a positive Lean."""
+    nose, ls, rs = landmarks[0], landmarks[11], landmarks[12]
+    width = max(math.dist((ls.x, ls.y), (rs.x, rs.y)), .03)
+    value = (nose.x - (ls.x + rs.x) / 2) / width
+    confidence = min(min(p.visibility, p.presence) for p in (nose, ls, rs))
+    return max(-3, min(3, value)), confidence
 
 
 def body_scale(landmarks):
@@ -337,8 +351,9 @@ def main():
                     thumbs = hold.update(slot, thumbs_value(gestures), now)
                     landmarks = observations[i][3]
                     shoulders = min(min(landmarks[k].visibility, landmarks[k].presence) for k in (11, 12))
-                    observations[i] = (observations[i][0], observations[i][1] + [thumbs],
-                                       observations[i][2] + [shoulders], landmarks)
+                    head, head_confidence = head_shift(landmarks)
+                    observations[i] = (observations[i][0], observations[i][1] + [thumbs, head],
+                                       observations[i][2] + [shoulders, head_confidence], landmarks)
                 packet = {'version': 1, 'performerCount': args.people, 'upperBodyOnly': args.upper_body_only, 'people': [dict(slot=slot, values=observations[i][1], confidence=observations[i][2])
                                                  for slot, i in assignments.items()]}
                 sender.sendto(json.dumps(packet, allow_nan=False).encode(), ('127.0.0.1', args.port))

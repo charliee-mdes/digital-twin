@@ -85,6 +85,19 @@ The first open imports the project, which takes several minutes.
 
    Lean sideways to steer. Body-part controls (legs, head, trunk, ears, tail) follow
    the default DigiPhant mapping. Without a camera, use **Test sliders** instead.
+
+   **Groups of two or three** (set the group size in the panel) share the job. These roles drive
+   whichever animal is out, elephant or hippo:
+
+   | Performer | Role |
+   | --- | --- |
+   | P1 | Speed: one thumbs up walks, two run, thumbs down backs up |
+   | P2 | Steering: move your head side to side |
+   | P3 (three only) | Ears: flap your arms to flap the elephant's ears (the hippo has none) |
+
+   Everyone holds still for the neutral pose, with P2's head centred and P3's arms relaxed.
+   If head steering turns the wrong way, tick **Invert Head Steering** on the
+   **Three Person Roles** component.
 5. Stopping Play also closes the bridge.
 
 ## What's in the team scene

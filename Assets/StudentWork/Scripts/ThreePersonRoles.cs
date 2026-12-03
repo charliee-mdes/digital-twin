@@ -1,11 +1,10 @@
-// StudentWork: roles for a group of three, or two.
-//   Three people:
-//     P1  speed: thumbs up / down (ThumbsGesture).
-//     P2  steering: lean sideways.
-//     P3  ears: raising the left hand moves the left ear, the right hand the right ear.
+// StudentWork: roles for a group of two or three. They drive whichever animal is out, elephant or hippo.
 //   Two people:
-//     P1  speed and steering.
-//     P2  trunk: right hand above their head curls it up, below their head down.
+//     P1  speed: one thumbs up walks, two thumbs up runs (thumbs down backs up).
+//     P2  steering: move the head side to side.
+//   Three people: P1 and P2 as above, and
+//     P3  ears: flapping the arms (spreading and closing them) flaps both of the elephant's ears.
+//         The hippo has no ear bones, so P3 has nothing to move while the hippo is out.
 // No other body-part controls are active, so calibration only needs those inputs visible.
 // The group-size buttons reapply DigiPhant's default roles, so while the group is two or three this
 // re-applies its own roles every frame. For any other group size the scene's own controls come back.
@@ -20,12 +19,12 @@ namespace StudentWork
     [DefaultExecutionOrder(-50)] // Before DigiPhantController reads its controls.
     public class ThreePersonRoles : MonoBehaviour
     {
-        [Tooltip("Top of the head above the shoulders, in torso lengths (full body). P2's right hand above this curls the trunk up.")]
-        [Range(0, 1.5f)] public float headHeight = .6f;
-        [Tooltip("The same in Seated / upper body mode, where heights are in shoulder widths.")]
-        [Range(0, 2)] public float headHeightSeated = .9f;
-        [Tooltip("How strongly the trunk follows the hand's distance from head height.")]
-        [Range(.5f, 3)] public float trunkSensitivity = 1.5f;
+        [Tooltip("How strongly P2's head movement turns the animal. HeadShift is in shoulder widths: about 0.3 is a clear head shift.")]
+        [Range(.5f, 6)] public float headSteeringSensitivity = 3;
+        [Tooltip("Flip if moving the head left turns the animal right.")]
+        public bool invertHeadSteering;
+        [Tooltip("How strongly P3's arm flaps move the ears.")]
+        [Range(.25f, 3)] public float earSensitivity = 1;
 
         // Attach automatically to every DigiPhant controller.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -38,8 +37,9 @@ namespace StudentWork
         DigiPhantController controller;
         DigiPhantLocomotion locomotion;
         BoneControl[] sceneControls, twoControls, threeControls;
-        BoneControl trunk, leftEar, rightEar;
+        BoneControl leftEar, rightEar;
         MovementDriver sceneForward, sceneSteering, roleForward, roleSteering;
+        float leanSign = -1;
         bool applied;
 
         void Awake()
@@ -47,19 +47,22 @@ namespace StudentWork
             controller = GetComponent<DigiPhantController>();
             locomotion = GetComponent<DigiPhantLocomotion>();
             sceneControls = controller.controls;
-            trunk = Role("Trunk curl", "Trunk (P2 right hand)");
-            leftEar = Role("Left ear", "Left ear (P3 left hand)");
-            rightEar = Role("Right ear", "Right ear (P3 right hand)");
-            twoControls = Present(trunk);
+            leftEar = Role("Left ear", "Left ear (P3 arm flaps)");
+            rightEar = Role("Right ear", "Right ear (P3 arm flaps)");
+            twoControls = new BoneControl[0];
             threeControls = Present(leftEar, rightEar);
             if (locomotion != null)
             {
                 sceneForward = locomotion.forward;
                 sceneSteering = locomotion.steering;
+                // One thumbs up is 0.5 and two are 1; at sensitivity 1 those land either side of the run threshold.
                 roleForward = Driver(sceneForward, 1, Movement.ThumbsGesture, 1);
-                // Keep the scene's steering sign so leaning turns the same way as before.
+                roleForward.sensitivity = 1;
+                // HeadShift points the same way as Lean, so keep the scene's lean sign: the head turns the animal
+                // the way leaning did.
                 float lean = sceneSteering.sources.Length > 0 ? Mathf.Sign(sceneSteering.sources[0].weight) : -1;
-                roleSteering = Driver(sceneSteering, 2, Movement.Lean, lean == 0 ? -1 : lean);
+                leanSign = lean == 0 ? -1 : lean;
+                roleSteering = Driver(sceneSteering, 2, Movement.HeadShift, leanSign);
             }
         }
 
@@ -79,21 +82,22 @@ namespace StudentWork
                 controller.controls = controls;
                 controller.CaptureRestPose();
             }
-            if (trunk != null)
-            {
-                trunk.performer = 2;
-                trunk.movement = Movement.RightHandHeight;
-                trunk.absolute = true; // Measured from head height, not the neutral pose.
-                trunk.absoluteCenter = controller.upperBodyOnly ? headHeightSeated : headHeight;
-                trunk.sensitivity = trunkSensitivity;
-            }
-            if (leftEar != null) { leftEar.performer = 3; leftEar.movement = Movement.LeftHandHeight; }
-            if (rightEar != null) { rightEar.performer = 3; rightEar.movement = Movement.RightHandHeight; }
+            foreach (var ear in new[] { leftEar, rightEar })
+                if (ear != null)
+                {
+                    ear.performer = 3;
+                    ear.movement = Movement.ArmSpread;
+                    ear.absolute = false; // From the calibrated neutral pose (arms relaxed).
+                    ear.sensitivity = earSensitivity;
+                }
             if (locomotion != null)
             {
                 locomotion.forward = roleForward;
                 locomotion.steering = roleSteering;
-                roleSteering.sources[0].performer = count == 3 ? 2 : 1; // P2 steers; with two, P1 does.
+                var head = roleSteering.sources[0];
+                head.performer = 2;
+                head.weight = invertHeadSteering ? -leanSign : leanSign;
+                roleSteering.sensitivity = headSteeringSensitivity;
             }
             applied = true;
         }

@@ -9,7 +9,8 @@ namespace DigiPhant
 {
     // StudentWork adaptation: ThumbsGesture comes from Tracking/bridge.py's gesture recognizer
     // (0.5 one thumbs up, 1 two thumbs up, -1 thumbs down, 0 otherwise). It is not neutral-calibrated.
-    public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread, ThumbsGesture }
+    // HeadShift, also from Tracking/bridge.py, is the nose's sideways offset from the shoulders (calibrated like Lean).
+    public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread, ThumbsGesture, HeadShift }
     public enum InputMode { TestSliders, Camera }
     // StudentWork adaptation: LeftColumn is the original reference layout.
     public enum PanelLayout { LeftColumn, Bottom }
@@ -71,7 +72,7 @@ namespace DigiPhant
         public bool IsCalibrated { get; private set; }
         float calibrationDeadline = -1;
         public bool CalibrationPending => calibrationDeadline >= 0;
-        public const int ChannelCount = 7; // Packets with only the original 6 channels are accepted; ThumbsGesture is then not visible.
+        public const int ChannelCount = 8; // Packets with fewer channels (6 or 7, from older bridges) are accepted; the missing ones are then not visible.
         readonly float[,] values = new float[4, ChannelCount];
         readonly float[,] confidence = new float[4, ChannelCount];
         readonly float[,] neutral = new float[4, ChannelCount];

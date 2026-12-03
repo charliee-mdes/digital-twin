@@ -33,6 +33,13 @@ Hands are matched to the performer whose pose wrist is nearest. A thumbs value i
 0.3 s (`--gesture-hold`) so a missed frame does not stop the elephant. Unlike the pose
 channels, ThumbsGesture is not offset by the neutral pose.
 
+## HeadShift channel
+
+An eighth value: how far the nose sits sideways from the midpoint of the shoulders, in shoulder
+widths (positive towards the image's right, the same direction as Lean). It works seated or
+standing, and Unity offsets it by the neutral pose like the pose channels. In groups of two or
+three, P2 steers with it (see `Assets/StudentWork/Scripts/ThreePersonRoles.cs`).
+
 ## Tests
 
 ```sh

@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from bridge import PerformerTracker, extract_features, requested_count
+from bridge import FEATURES, PerformerTracker, extract_features, head_shift, requested_count
 
 
 class TrackingTests(unittest.TestCase):
@@ -58,6 +58,22 @@ class TrackingTests(unittest.TestCase):
         points[15].visibility = 0.
         _, _, confidence = extract_features(points, True)
         self.assertEqual(confidence, [0., 1., 0., 1., 1., 0.])
+
+    def test_head_shift_follows_the_nose_across_the_shoulders(self):
+        points = [SimpleNamespace(x=.5, y=.5, presence=1., visibility=1.) for _ in range(33)]
+        for i, xy in {0:(.5,.2), 11:(.4,.3), 12:(.6,.3)}.items():
+            points[i].x, points[i].y = xy
+        self.assertEqual(head_shift(points), (0., 1.))
+        points[0].x = .56  # Head moved towards the image's right by 0.3 shoulder widths.
+        value, _ = head_shift(points)
+        self.assertAlmostEqual(value, .3)
+        for p in points:  # Same pose, smaller and elsewhere in the frame.
+            p.x = p.x * .5 + .1
+            p.y = p.y * .5 + .2
+        self.assertAlmostEqual(head_shift(points)[0], .3)
+        points[0].visibility = .2
+        self.assertEqual(head_shift(points)[1], .2)
+        self.assertEqual(FEATURES[-2:], ('ThumbsGesture', 'HeadShift'))
 
     def test_features_are_translation_and_scale_invariant(self):
         points = [SimpleNamespace(x=.5, y=.5, presence=1., visibility=1.) for _ in range(33)]
