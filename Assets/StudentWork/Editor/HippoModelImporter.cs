@@ -12,7 +12,7 @@ namespace StudentWork.Editor
     public class HippoModelImporter : AssetPostprocessor
     {
         public const string ModelFolder = "Assets/StudentWork/CincinnatiHippo/Model";
-        public const string ModelPath = ModelFolder + "/Hippo.fbx";
+        public const string ModelPath = HippoModel.ModelPath; // Under ModelFolder.
         public const string MaterialPath = ModelFolder + "/Hippo.mat";
         const string TexturePrefix = ModelFolder + "/Textures/KudaNilTexture_Material_";
         static readonly string[] Takes = { "walk", "idle", "idle2" };

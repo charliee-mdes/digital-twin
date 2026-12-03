@@ -26,6 +26,23 @@ namespace StudentWork.Editor.Tests
         [TearDown] public void Destroy() => rig.Dispose();
 
         [Test]
+        public void FlicksDoNotPileUpWhenTheGraphLeavesABoneAlone()
+        {
+            // The test clips don't animate the tail: like a high-frame-rate frame where the gait graph leaves a bone
+            // untouched. Each frame's swish must be undone before the next, or it piles up (the distorted-hippo bug).
+            Quaternion rest = tail.localRotation;
+            rig.locomotion.testForward = .5f;
+            for (int frame = 0; frame < 200; frame++)
+            {
+                behaviour.UndoFlicks();
+                rig.Step(.003f);
+                Assert.That(Quaternion.Angle(rest, tail.localRotation), Is.LessThan(.01f), "frame " + frame + ": last swish undone");
+                behaviour.ApplyFlicks(1.3f + frame * .003f);
+            }
+            Assert.That(Quaternion.Angle(rest, tail.localRotation), Is.GreaterThan(1f), "the tail does swish");
+        }
+
+        [Test]
         public void YawnsAfterStandingStill()
         {
             behaviour.Tick(.6f);

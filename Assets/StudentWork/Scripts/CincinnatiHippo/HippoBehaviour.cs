@@ -2,8 +2,11 @@
 // performers' controls. Standing still for a while plays a big yawn (the model's mouth-open idle) through
 // the one-shot action slot; while walking, the tail swishes in time with the stride; now and then the head
 // gives a quick shake (the model has no ear bones, so this stands in for an ear flick).
-// Rotations are applied in LateUpdate after the animation graph has written the pose, so they never
-// accumulate: the graph rewrites those bones every frame.
+// Rotations are applied in LateUpdate after the animation graph has written the pose, and undone at the start
+// of the next frame (Update), before the graph runs again. Relying on the graph to overwrite them is not enough:
+// at high frame rates (~300 fps) it can leave a bone untouched between nearly identical samples, so the flicks
+// piled up and pulled the whole spine out of shape while the hippo walked.
+using System.Collections.Generic;
 using DigiPhant;
 using UnityEngine;
 
@@ -34,6 +37,7 @@ namespace StudentWork
         HippoEscapeGame game;
         float stillFor, nextYawn, nextShake, shakeStart = -10;
         bool initialised;
+        readonly List<(Transform bone, Vector3 position, Quaternion rotation)> undo = new List<(Transform, Vector3, Quaternion)>();
 
         void Awake() => Initialise();
 
@@ -62,6 +66,10 @@ namespace StudentWork
         public void ApplyFlicks(float t)
         {
             if (locomotion == null || locomotion.ActionPlaying) return;
+            undo.Clear();
+            foreach (var bone in tailBones) Remember(bone);
+            Remember(spine);
+            Remember(head);
             Vector3 up = locomotion.travelRoot != null ? locomotion.travelRoot.up : Vector3.up;
             float pace = Mathf.Clamp01(Mathf.Abs(locomotion.CurrentSpeed) / Mathf.Max(.01f, locomotion.walkSpeed));
             // The tail hangs down, so it swishes like a pendulum: about the hippo's forward axis, through the hip.
@@ -104,7 +112,17 @@ namespace StudentWork
 
         static int Depth(Transform t) { int d = 0; for (; t != null; t = t.parent) d++; return d; }
 
-        void Update() => Tick(Time.deltaTime);
+        void Remember(Transform bone) { if (bone != null) undo.Add((bone, bone.localPosition, bone.localRotation)); }
+
+        /// Puts the bones back as the animation left them before the last ApplyFlicks.
+        public void UndoFlicks()
+        {
+            foreach (var (bone, position, rotation) in undo)
+                if (bone != null) bone.SetLocalPositionAndRotation(position, rotation);
+            undo.Clear();
+        }
+
+        void Update() { UndoFlicks(); Tick(Time.deltaTime); }
         void LateUpdate() => ApplyFlicks(Time.time);
     }
 }

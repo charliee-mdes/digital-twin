@@ -20,7 +20,6 @@ namespace StudentWork.Editor
         public const string ScenePath = "Assets/StudentWork/Scenes/CincinnatiHippo.unity";
         const string TeamScenePath = "Assets/StudentWork/Scenes/DigiPhant_Team.unity";
         const string SkyPath = "Assets/StudentWork/CincinnatiHippo/CincinnatiSky.mat";
-        const float HippoLength = 4.5f;
 
         [MenuItem("DigiPhant/Student/Build Cincinnati Hippo Scene")]
         static void BuildFromMenu()
@@ -50,9 +49,8 @@ namespace StudentWork.Editor
             if (model == null)
                 throw new InvalidOperationException("Hippo model missing at " + modelPath + ". Put the '3d-hippopotamus-model' folder " +
                     "(team Drive) in Downloads, or set HIPPO_SOURCE, then run Tools/restore_starter.sh and reopen Unity.");
-            var clips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
-                .Where(c => !c.name.StartsWith("__preview__")).ToDictionary(c => c.name);
-            foreach (var name in new[] { "walk", "idle", "idle2" })
+            var clips = HippoModel.LoadClips(modelPath);
+            foreach (var name in HippoModel.RequiredClips)
                 if (!clips.ContainsKey(name)) throw new InvalidOperationException("Hippo clip '" + name + "' missing; reimport " + modelPath + ".");
 
             if (File.Exists(ScenePath)) AssetDatabase.DeleteAsset(ScenePath);
@@ -78,7 +76,7 @@ namespace StudentWork.Editor
             travel.SetPositionAndRotation(course.StartPosition, course.StartRotation);
             var hippo = (GameObject)PrefabUtility.InstantiatePrefab(model, travel);
             hippo.name = "Hippo";
-            FitHippo(hippo.transform);
+            HippoModel.Fit(hippo.transform);
             var animator = hippo.GetComponent<Animator>();
             if (animator == null) animator = hippo.AddComponent<Animator>(); // Unity null: `??` would not work here.
             animator.applyRootMotion = false;
@@ -86,16 +84,7 @@ namespace StudentWork.Editor
 
             loco.elephantAnimator = animator;
             loco.animationMotionRoot = hippo.transform.Find("rig.001");
-            loco.idle = clips["idle2"];
-            loco.walk = loco.run = loco.backward = loco.turnLeft = loco.turnRight = clips["walk"];
-            loco.walkLeft = loco.walkRight = loco.runLeft = loco.runRight = null;
-            loco.walkClipRate = 2.2f;   // The clip's 2.5 s stride is a slow amble; quicker reads better on stage.
-            loco.runClipRate = 3.4f;
-            loco.turnClipRate = .6f;
-            loco.reverseBackwardClip = true;
-            loco.walkSpeed = 1.4f;
-            loco.runSpeed = 3.2f;
-            loco.backwardSpeed = .9f;
+            HippoModel.ApplyGait(loco, clips);
             loco.stageRadius = 0; // The course walls limit travel instead.
 
             HippoGoal Goal(string landmark, string label, string toast, string clip, string reaction, bool finish = false)
@@ -111,46 +100,13 @@ namespace StudentWork.Editor
             Goal(CincinnatiCourse.ChiliParlor, "Visit the chili parlor", "Three-way, extra cheese!", "idle", "Chomp");
             Goal(CincinnatiCourse.RiverRailing, "Reach the river", null, "idle", "Roar", finish: true).facingAngle = 180;
             controller.gameObject.AddComponent<HippoEscapeGame>();
-            var behaviour = controller.gameObject.AddComponent<HippoBehaviour>();
-            behaviour.yawn = clips["idle"];
-            var bones = hippo.GetComponentsInChildren<Transform>(true).ToDictionary(t => t.name, t => t);
-            behaviour.tailBones = new[] { "DEF-tail.001", "DEF-tail.002", "DEF-tail.003", "DEF-tail.004" }
-                .Where(bones.ContainsKey).Select(n => bones[n]).ToArray();
-            behaviour.head = bones.TryGetValue("DEF-spine.006", out var head) ? head : null;
-            behaviour.spine = bones.TryGetValue("DEF-spine", out var spine) ? spine : null; // The tail is the root of this rig's spine chain.
+            HippoModel.ConfigureBehaviour(controller.gameObject.AddComponent<HippoBehaviour>(), clips, hippo.transform);
 
             Light(loco.followCamera);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             return ScenePath;
-        }
-
-        // Scales the model to HippoLength nose-to-tail, stands it on the ground, centred on the travel root.
-        static void FitHippo(Transform hippo)
-        {
-            hippo.localPosition = Vector3.zero;
-            hippo.localRotation = Quaternion.identity;
-            hippo.localScale = Vector3.one;
-            var bounds = BakedBounds(hippo);
-            float scale = HippoLength / Mathf.Max(.01f, bounds.size.z);
-            hippo.localScale = Vector3.one * scale;
-            bounds = BakedBounds(hippo);
-            Vector3 local = hippo.parent.InverseTransformPoint(bounds.center);
-            Vector3 bottom = hippo.parent.InverseTransformPoint(bounds.min);
-            hippo.localPosition = new Vector3(-local.x, -bottom.y, -local.z);
-        }
-
-        static Bounds BakedBounds(Transform hippo)
-        {
-            var renderer = hippo.GetComponentInChildren<SkinnedMeshRenderer>();
-            var mesh = new Mesh();
-            // Measured on Unity 6000.6: BakeMesh(mesh, true) returns vertices without the renderer's scale, so the
-            // full local-to-world matrix applies it once. (The one-argument overload returns them pre-scaled.)
-            renderer.BakeMesh(mesh, true);
-            var bounds = GeometryUtility.CalculateBounds(mesh.vertices, renderer.transform.localToWorldMatrix);
-            UnityEngine.Object.DestroyImmediate(mesh);
-            return bounds;
         }
 
         // Warm afternoon light, a bright cartoon sky and soft distance haze.

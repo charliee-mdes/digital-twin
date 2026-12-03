@@ -56,6 +56,7 @@ namespace StudentWork
             landmark = target;
             ready = false;
             armed = true;
+            frontReach = 0; // Re-measured on the next check: the body may have changed (e.g. elephant -> hippo).
             if (landmark == null) { Debug.LogWarning(GetType().Name + ": no '" + LandmarkName + "' found in the scene."); return; }
             var renderers = landmark.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0) { Debug.LogWarning(GetType().Name + ": the landmark has no renderers."); return; }

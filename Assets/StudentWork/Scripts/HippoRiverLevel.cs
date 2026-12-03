@@ -3,7 +3,9 @@
 // cattails line the banks, lily pads float on the water, rounded rocks sit in the shallows, grass
 // covers greener ground, and leafy trees replace the acacias. A copy of the feeding bush stays on
 // dry ground; eating from it switches back to the savannah, and the basin works again.
-// The elephant, camera and tracking are never touched, so the elephant keeps its position.
+// With swapToHippo on, the elephant becomes the hippo in the river level and turns back on the savannah
+// (see HippoBodySwap; the elephant stays when the hippo model isn't restored). Camera and tracking are never
+// touched, and the animal keeps its position.
 // Everything is built in code and nothing is saved: stopping Play restores the savannah.
 using System.Collections.Generic;
 using DigiPhant;
@@ -29,6 +31,8 @@ namespace StudentWork
         [Tooltip("Keeps reeds, rocks and trees this far from the elephant so it is not standing inside them.")]
         [Min(0)] public float clearanceAroundElephant = 3;
         public int seed = 20261128;
+        [Tooltip("Swap the elephant for the hippo while the river level is showing (needs the restored hippo model).")]
+        public bool swapToHippo = true;
         public bool IsRiver { get; private set; }
         /// True while fading out, swapping the level, or fading back in.
         public bool IsTransitioning => fadeStage != 0;
@@ -59,6 +63,7 @@ namespace StudentWork
         Vector3 elephantLocal;
         readonly List<Object> created = new List<Object>();
         readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
+        HippoBodySwap body;
 
         void OnEnable()
         {
@@ -134,6 +139,11 @@ namespace StudentWork
             if (eatTrigger != null && bush != null) { eatTrigger.SetLandmark(bush); eatTrigger.enabled = true; }
             var hider = FindAnyObjectByType<CameraOcclusionHider>();
             if (hider != null) foreach (var group in occluders) hider.AddOccluders(group);
+            if (swapToHippo && locomotion != null)
+            {
+                body ??= new HippoBodySwap(locomotion, eatTrigger);
+                body.ToHippo();
+            }
             IsRiver = true;
         }
 
@@ -142,6 +152,7 @@ namespace StudentWork
         {
             if (!IsRiver) return;
             if (eatTrigger != null) eatTrigger.enabled = false;
+            body?.ToElephant();
             if (riverRoot != null) Destroy(riverRoot.gameObject);
             riverRoot = null;
             DestroyCreated();

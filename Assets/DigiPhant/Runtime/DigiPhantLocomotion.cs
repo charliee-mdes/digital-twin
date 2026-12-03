@@ -309,6 +309,20 @@ namespace DigiPhant
             else RestoreCamera();
             if (recalibrate) controller.InvalidateCalibration();
         }
+        // StudentWork adaptation: swaps the animated body (e.g. elephant -> hippo) in place. Travel root, start pose
+        // and camera are kept; the gait graph is rebuilt on the next Evaluate. The new body must be active.
+        public void SetBody(Animator animator, Transform motionRoot)
+        {
+            StopAnimation(); // Puts the old body back in its rest pose and releases its Animator.
+            restPose.Clear();
+            elephantAnimator = animator;
+            animationMotionRoot = motionRoot;
+            if (!initialised || !animator || !motionRoot) return; // Initialise captures these when it runs.
+            motionPosition = motionRoot.localPosition;
+            motionRotation = motionRoot.localRotation;
+            foreach (var bone in animator.GetComponentsInChildren<Transform>())
+                restPose[bone] = new Pose(bone.localPosition, bone.localRotation);
+        }
         public void StopAnimation()
         {
             if (!graph.IsValid()) return;
