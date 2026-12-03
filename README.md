@@ -112,6 +112,11 @@ The first open imports the project, which takes several minutes.
   automatically in Play.
 - **Hippo river level:** drinking at the basin swaps the savannah for a river level.
   Eating at the bush there swaps it back. The level is built at runtime and nothing is saved.
+- **Fiona memorial:** just past the finish arch, a memorial to Fiona the hippo: two stone hippos on a
+  blue pad with flowers, under a pergola of string lights. Walk up and face it: the elephant trumpets
+  for her, then the **Cincinnati Hippo** scene opens. It is built at Play (`FionaMemorial.cs`); the
+  statues need the hippo model (see below). Opening the scene works in the Editor; a standalone build
+  would also need `CincinnatiHippo.unity` in Build Settings.
 - **Gesture travel:** thumbs gestures from `Tracking/bridge.py` (see [Tracking/README.md](Tracking/README.md)).
 - **Control panel** split into a live view and settings, with an optional bottom-strip layout.
 - **Recording:** **Record performance** saves `Recordings/<session>/performance.mp4` (ignored by Git).
