@@ -58,6 +58,17 @@ namespace DigiPhant
         [Tooltip("How quickly the chase camera catches up; zero snaps instantly.")]
         [Range(0, 20)] public float chaseSmoothing = 5;
         public AnimationClip idle, walk, run, backward, turnLeft, turnRight, walkLeft, walkRight, runLeft, runRight;
+        // StudentWork adaptation: lets one walk clip stand in for run, turn and backward (the hippo has only a walk).
+        [Tooltip("Playback-rate multiplier for the walk and backward slots (1 = elephant default).")]
+        [Min(.05f)] public float walkClipRate = 1;
+        [Tooltip("Playback-rate multiplier for the run slots (1 = elephant default).")]
+        [Min(.05f)] public float runClipRate = 1;
+        [Tooltip("Playback-rate multiplier for the turn-in-place slots.")]
+        [Min(.05f)] public float turnClipRate = 1;
+        [Tooltip("Play the backward slot's clip in reverse (use the walk clip as backward).")]
+        public bool reverseBackwardClip;
+        /// StudentWork adaptation: optional (from, to) => allowed destination, applied after the stage radius (e.g. course walls).
+        public Func<Vector3, Vector3, Vector3> constrainTravel;
         public MovementDriver forward = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.LeftHandHeight } } };
         public MovementDriver steering = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.Lean } } };
         [Min(.01f)] public float walkSpeed = 1.8f;
@@ -224,13 +235,14 @@ namespace DigiPhant
             float animationRate = action == 0 ? 1 : throttle != 0
                 ? Mathf.Max(.15f, Mathf.Abs(CurrentSpeed) / (throttle < 0 ? backwardSpeed : running ? runSpeed : walkSpeed))
                 : Mathf.Max(.15f, Mathf.Abs(turn) * turnDegreesPerSecond / 18.75f);
-            cycle += dt * animationRate / Mathf.Max(.01f, clips[action].length);
+            float slotRate = action == 2 || action >= 8 ? runClipRate : action == 4 || action == 5 ? turnClipRate : action == 0 ? 1 : walkClipRate;
+            cycle += dt * animationRate * slotRate / Mathf.Max(.01f, clips[action].length);
             cycle = Mathf.Repeat(cycle, 1);
             float weightBlend = 1 - Mathf.Exp(-dt / Mathf.Max(.01f, animationBlendSeconds));
             for (int i = 0; i < clips.Length; i++)
             {
                 mixer.SetInputWeight(i, Mathf.Lerp(mixer.GetInputWeight(i), !ActionPlaying && i == action ? 1 : 0, weightBlend));
-                playables[i].SetTime(cycle * clips[i].length);
+                playables[i].SetTime((reverseBackwardClip && i == 3 ? 1 - cycle : cycle) * clips[i].length);
             }
             if (actionPlayable.IsValid())
             {
@@ -254,6 +266,7 @@ namespace DigiPhant
                     CurrentAction += " · stage edge";
                 }
             }
+            if (constrainTravel != null) destination = constrainTravel(travelRoot.position, destination);
             destination.y = startPosition.y;
             travelRoot.position = destination;
             if (followElephant && followCamera)
@@ -286,14 +299,29 @@ namespace DigiPhant
         {
             if (followCamera) followCamera.transform.SetPositionAndRotation(cameraStart, cameraStartRotation);
         }
-        public void ResetPosition()
+        // StudentWork adaptation: recalibrate = false keeps the performers' neutral pose (used by game restarts).
+        public void ResetPosition(bool recalibrate = true)
         {
             if (!Initialise()) return;
             StopMotion();
             travelRoot.SetPositionAndRotation(startPosition, startRotation);
             if (followElephant && cameraFollowMode == CameraFollowMode.Chase) UpdateChaseCamera(0);
             else RestoreCamera();
-            controller.InvalidateCalibration();
+            if (recalibrate) controller.InvalidateCalibration();
+        }
+        // StudentWork adaptation: swaps the animated body (e.g. elephant -> hippo) in place. Travel root, start pose
+        // and camera are kept; the gait graph is rebuilt on the next Evaluate. The new body must be active.
+        public void SetBody(Animator animator, Transform motionRoot)
+        {
+            StopAnimation(); // Puts the old body back in its rest pose and releases its Animator.
+            restPose.Clear();
+            elephantAnimator = animator;
+            animationMotionRoot = motionRoot;
+            if (!initialised || !animator || !motionRoot) return; // Initialise captures these when it runs.
+            motionPosition = motionRoot.localPosition;
+            motionRotation = motionRoot.localRotation;
+            foreach (var bone in animator.GetComponentsInChildren<Transform>())
+                restPose[bone] = new Pose(bone.localPosition, bone.localRotation);
         }
         public void StopAnimation()
         {

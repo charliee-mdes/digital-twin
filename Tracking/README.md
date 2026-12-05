@@ -33,6 +33,24 @@ Hands are matched to the performer whose pose wrist is nearest. A thumbs value i
 0.3 s (`--gesture-hold`) so a missed frame does not stop the elephant. Unlike the pose
 channels, ThumbsGesture is not offset by the neutral pose.
 
+## HeadShift channel
+
+An eighth value: how far the nose sits sideways from the midpoint of the shoulders, in shoulder
+widths (positive towards the image's right, the same direction as Lean). It works seated or
+standing, and Unity offsets it by the neutral pose like the pose channels. In groups of two or
+three, P2 steers with it (see `Assets/StudentWork/Scripts/ThreePersonRoles.cs`).
+
+## Zoned tracking
+
+With `--zones` (on by default from Unity: **Zoned Tracking** on the camera preview component), the
+camera image is split into one vertical strip per person, and each strip gets its own pose
+detector. Each detector only has to find one person, and the strip decides the role: P1 is the
+rightmost strip in the mirrored preview, then P2, then P3. People must stay in their own strip;
+white lines in the preview mark the boundaries. Each strip detector also sees 8% of the
+neighbouring strips (`--zone-overlap`), so arms reaching across a line stay tracked. A body only
+counts for the strip its center (hips, or shoulders in upper-body mode) is in. Untick Zoned
+Tracking to go back to whole-image tracking with left-to-right ordering.
+
 ## Tests
 
 ```sh

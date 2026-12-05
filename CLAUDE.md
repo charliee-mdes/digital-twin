@@ -8,7 +8,7 @@ Read [README.md](README.md) first. It is the setup and run guide for this reposi
    and `python3.14` on PATH. If either is missing, tell the user what to install. Don't substitute
    another Unity or Python version.
 2. Run `Tools/restore_starter.sh` from the repo root. It is idempotent and never overwrites existing files.
-   It must end with `[5/5] Bridge tests passed.`
+   It must end with `[6/6] Bridge tests passed.`
 3. Launch with `Tools/open_unity_mac.command`, **never** `open -a Unity`/Unity Hub without
    `-projectPath`, and never through Unity Hub. Launching directly is what lets macOS grant camera
    access to Unity, and through it to the Python bridge.

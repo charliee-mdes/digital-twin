@@ -9,7 +9,8 @@ namespace DigiPhant
 {
     // StudentWork adaptation: ThumbsGesture comes from Tracking/bridge.py's gesture recognizer
     // (0.5 one thumbs up, 1 two thumbs up, -1 thumbs down, 0 otherwise). It is not neutral-calibrated.
-    public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread, ThumbsGesture }
+    // HeadShift, also from Tracking/bridge.py, is the nose's sideways offset from the shoulders (calibrated like Lean).
+    public enum Movement { LeftHandHeight, RightHandHeight, LeftFootLift, RightFootLift, Lean, ArmSpread, ThumbsGesture, HeadShift }
     public enum InputMode { TestSliders, Camera }
     // StudentWork adaptation: LeftColumn is the original reference layout.
     public enum PanelLayout { LeftColumn, Bottom }
@@ -42,6 +43,11 @@ namespace DigiPhant
         [Range(-1, 1)] public float testValue;
         [Tooltip("How much of this gesture is added over locomotion animation. Zero lets the animation own this joint.")]
         [Range(0, 1)] public float locomotionWeight = 1;
+        // StudentWork adaptation: measure from a fixed level (e.g. head height) instead of the neutral pose.
+        [Tooltip("Measure from Absolute Center instead of the calibrated neutral pose.")]
+        public bool absolute;
+        [Tooltip("With Absolute on: the input value that means rest. Above it is positive, below negative.")]
+        public float absoluteCenter;
         [NonSerialized] public float current;
     }
 
@@ -66,7 +72,7 @@ namespace DigiPhant
         public bool IsCalibrated { get; private set; }
         float calibrationDeadline = -1;
         public bool CalibrationPending => calibrationDeadline >= 0;
-        public const int ChannelCount = 7; // Packets with only the original 6 channels are accepted; ThumbsGesture is then not visible.
+        public const int ChannelCount = 8; // Packets with fewer channels (6 or 7, from older bridges) are accepted; the missing ones are then not visible.
         readonly float[,] values = new float[4, ChannelCount];
         readonly float[,] confidence = new float[4, ChannelCount];
         readonly float[,] neutral = new float[4, ChannelCount];
@@ -322,7 +328,7 @@ namespace DigiPhant
                 {
                     if (inputMode == InputMode.TestSliders) target = c.testValue;
                     else if (IsCalibrated && IsTracked(c.performer, now) && confidence[i, k] >= minimumConfidence)
-                        target = c.movement == Movement.ThumbsGesture ? values[i, k] : values[i, k] - neutral[i, k];
+                        target = c.movement == Movement.ThumbsGesture ? values[i, k] : values[i, k] - (c.absolute ? c.absoluteCenter : neutral[i, k]);
                 }
                 target = Mathf.Clamp(target * c.sensitivity, -1, 1);
                 c.current = c.smoothing <= 0 ? target : Mathf.Lerp(c.current, target, 1 - Mathf.Exp(-c.smoothing * dt));

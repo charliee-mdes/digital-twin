@@ -47,9 +47,16 @@ namespace StudentWork
         void Awake()
         {
             locomotion = GetComponent<DigiPhantLocomotion>();
-            GetComponents(actions);
             level = GetComponent<HippoRiverLevel>();
-            foreach (var a in actions) a.ActionStarted += () => OnActionStarted(a);
+            foreach (var a in GetComponents<LandmarkAction>()) Register(a);
+        }
+
+        /// Frames a landmark action added after this camera started (e.g. the Fiona memorial, built at Play).
+        public void Register(LandmarkAction action)
+        {
+            if (action == null || actions.Contains(action)) return;
+            actions.Add(action);
+            action.ActionStarted += () => OnActionStarted(action);
         }
 
         void OnActionStarted(LandmarkAction action)
