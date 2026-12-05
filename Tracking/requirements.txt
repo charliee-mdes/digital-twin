@@ -1,0 +1,5 @@
+# Python dependencies for Tracking/bridge.py (the tracked, modified bridge).
+# Same pins as the instructor starter at 4e6dab5 (DigiPhantStarter/Tracking/requirements.txt).
+# Tested with Python 3.14.7 on macOS 26.6.2 (Apple Silicon).
+mediapipe==0.10.35
+opencv-contrib-python==4.14.0.94
