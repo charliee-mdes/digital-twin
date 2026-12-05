@@ -65,6 +65,13 @@ namespace StudentWork.Editor.Tests
             {
                 float t = FionaMemorial.WidestMouth(probe, clips["idle"]);
                 Assert.That(t, Is.GreaterThan(0).And.LessThanOrEqualTo(clips["idle"].length), "the yawn's widest moment");
+                // Posing must move the bones (it goes through a playable graph so it also works in builds).
+                var bones = probe.GetComponentsInChildren<Transform>(true);
+                FionaMemorial.Pose(probe, clips["idle"], 0);
+                var start = bones.Select(b => b.localRotation).ToArray();
+                FionaMemorial.Pose(probe, clips["idle"], t);
+                float moved = bones.Select((b, i) => Quaternion.Angle(start[i], b.localRotation)).Max();
+                Assert.That(moved, Is.GreaterThan(5f), "posing the statue at the yawn moves its bones");
             }
             finally { Object.DestroyImmediate(probe); }
         }

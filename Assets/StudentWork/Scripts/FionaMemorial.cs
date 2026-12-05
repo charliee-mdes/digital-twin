@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using System.Linq;
 using DigiPhant;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 
 namespace StudentWork
@@ -150,7 +152,7 @@ namespace StudentWork
             var statue = Instantiate(model, holder);
             statue.name = "Hippo statue";
             var clip = clips[clipName];
-            clip.SampleAnimation(statue, mouthOpen ? WidestMouth(statue, clip) : 0);
+            Pose(statue, clip, mouthOpen ? WidestMouth(statue, clip) : 0);
             HippoModel.Fit(statue.transform, length);
             // Lying down, like the bronze: sink the legs below the pad so the belly rests on it.
             float height = HippoModel.BakedBounds(statue.transform).size.y;
@@ -169,6 +171,28 @@ namespace StudentWork
                 r.sharedMaterials = Enumerable.Repeat(material, Mathf.Max(1, r.sharedMaterials.Length)).ToArray();
         }
 
+        /// Poses `hippo` at `time` in `clip`. AnimationClip.SampleAnimation only works on Generic clips inside the
+        /// Editor, so this evaluates a one-off playable graph through the model's Animator, which also works in builds.
+        public static void Pose(GameObject hippo, AnimationClip clip, float time)
+        {
+            var animator = hippo.GetComponent<Animator>();
+            if (animator == null) animator = hippo.AddComponent<Animator>();
+            animator.runtimeAnimatorController = null;
+            animator.enabled = true; // A disabled Animator ignores the graph; a previous Pose call disables it.
+            var graph = PlayableGraph.Create("Statue pose");
+            try
+            {
+                var output = AnimationPlayableOutput.Create(graph, "Pose", animator);
+                var playable = AnimationClipPlayable.Create(graph, clip);
+                playable.SetApplyFootIK(false);
+                playable.SetTime(time);
+                output.SetSourcePlayable(playable);
+                graph.Evaluate();
+            }
+            finally { graph.Destroy(); }
+            animator.enabled = false; // Keep the evaluated pose; nothing else animates a statue.
+        }
+
         /// The time in the yawn `clip` when the mouth is widest: the jaw is taken to be the bone under the head
         /// that the clip turns furthest from its starting pose.
         public static float WidestMouth(GameObject hippo, AnimationClip clip)
@@ -177,7 +201,7 @@ namespace StudentWork
             Transform head = null;
             foreach (var t in hippo.GetComponentsInChildren<Transform>(true)) if (t.name == "DEF-spine.006") head = t;
             var bones = (head != null ? head : hippo.transform).GetComponentsInChildren<Transform>(true);
-            clip.SampleAnimation(hippo, 0);
+            Pose(hippo, clip, 0);
             var rest = new Quaternion[bones.Length];
             for (int b = 0; b < bones.Length; b++) rest[b] = bones[b].localRotation;
             int jaw = -1;
@@ -185,7 +209,7 @@ namespace StudentWork
             for (int i = 1; i <= Samples; i++)
             {
                 float time = clip.length * i / Samples;
-                clip.SampleAnimation(hippo, time);
+                Pose(hippo, clip, time);
                 for (int b = 1; b < bones.Length; b++) // Not the head itself: the whole head nods during a yawn.
                 {
                     float angle = Quaternion.Angle(rest[b], bones[b].localRotation);

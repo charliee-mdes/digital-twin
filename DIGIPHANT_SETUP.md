@@ -95,9 +95,11 @@ go on the team Drive and are linked from the README, never committed.
 | `Assets/DigiPhant/Runtime/DigiPhantCameraPreview.cs` | Mirrored preview, gesture model path, zone lines, bottom-strip layout | Performers expect a mirror; steering direction followed from that |
 | `Assets/DigiPhant/Runtime/DigiPhantController.cs` | Extra channels, live view vs. settings panel, group-role hook | New inputs and the three-person roles |
 | `Assets/DigiPhant/Runtime/DigiPhantLocomotion.cs` | One clip reused for run/turn/backward, travel constraint hook, hippo support | The hippo model only has a walk clip; the course needs bounds |
-| `Assets/DigiPhant/Runtime/DigiPhantRecording.cs` | Panel layout changes | Fit the split control panel |
+| `Assets/DigiPhant/Runtime/DigiPhantRecording.cs` | Panel layout changes; paths from `DigiPhantPaths` | Fit the split control panel; recording works in the built app |
+| `Assets/DigiPhant/Runtime/DigiPhantPaths.cs` | New: where the bridge, Python environment, pose model and recordings are | The starter only starts the bridge and recorder in the Editor; the built app uses `Tracking/` beside it |
 | `Assets/StudentWork/` | All team scenes, scripts, editor tools and EditMode tests | New work |
 | `ProjectSettings/EditorBuildSettings.asset` | The two performance scenes | Replaces the template's SampleScene |
+| `Assets/StudentWork/Editor/StandaloneBuild.cs` | New: **Build Mac App** | Builds a playable app with its tracking folder (see the README) |
 
 Git history has the full reasoning per change (`git log -- <file>`).
 
@@ -121,6 +123,13 @@ Git history has the full reasoning per change (`git log -- <file>`).
   elephant assets were found in `Assets/Elephant`.
 - `git status` stayed clean after the restore: no heavy file became trackable.
 
+**Mac app build (2026-12-04):** **Build Mac App** run in batch mode on a copy of the project: build
+succeeded with 0 errors (136 MB app, both scenes). The bundled environment imports MediaPipe 0.10.35
+and OpenCV 4.14.0, `bridge.py` runs from it, the app carries a camera usage description, and its
+signature verifies. Started headless, the app loaded the team scene with no errors or warnings,
+including the memorial's hippo statues. Not checked headlessly: the camera prompt, tracking and the
+Game view inside the app.
+
 **Live (by the team, on the performance machine):** three-person zoned tracking, calibration and
 the group roles were tested in the final performance, recorded with the built-in recorder (see the
 video link in the README). These need a real camera, Game view and performers, so they can't be
@@ -135,3 +144,6 @@ checked headlessly.
 - The hippo model is licensed and comes from the team Drive, so the Cincinnati scene and the river
   hippo need that folder.
 - One Unity editor per project folder; a second instance can't share the bridge's UDP ports.
+- The Mac app is Apple Silicon only and isn't notarized: macOS asks you to confirm the first time
+  (right-click → Open). Its tracking needs Python 3.14 from python.org on that Mac.
+- No Windows build: the project is set up and tested on macOS only.

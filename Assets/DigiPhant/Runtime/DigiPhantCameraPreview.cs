@@ -96,23 +96,21 @@ namespace DigiPhant
         }
         void LaunchBridge()
         {
-#if UNITY_EDITOR
-            // StudentWork adaptation: run the tracked Tracking/bridge.py (adds gesture recognition),
-            // reusing the starter's Python environment and pose model.
-            string starter = Path.GetFullPath(Path.Combine(Application.dataPath, "../DigiPhantStarter/Tracking"));
-            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tracking"));
-            string executable = Path.Combine(starter, Application.platform == RuntimePlatform.WindowsEditor
-                ? ".venv/Scripts/python.exe" : ".venv/bin/python");
-            if (!File.Exists(executable) || !File.Exists(Path.Combine(starter, "pose_landmarker_full.task")))
-            { Status = "Camera setup needed: follow DigiPhantStarter/README.md section 3."; return; }
+            // StudentWork adaptation: run the tracked Tracking/bridge.py (adds gesture recognition). In the Editor it
+            // reuses the starter's Python environment and pose model; a standalone build uses the Tracking/ folder
+            // beside the app (see DigiPhantPaths).
+            string folder = DigiPhantPaths.Tracking, executable = DigiPhantPaths.Python, poseModel = DigiPhantPaths.PoseModel;
+            if (!File.Exists(executable) || !File.Exists(poseModel))
+            { Status = "Camera setup needed: " + DigiPhantPaths.SetupHint + "."; return; }
             if (!File.Exists(Path.Combine(folder, "bridge.py")) || !File.Exists(Path.Combine(folder, "gesture_recognizer.task")))
-            { Status = "Gesture model missing: see Tracking/README.md."; return; }
+            { Status = "Gesture model missing: " + DigiPhantPaths.SetupHint + "."; return; }
             try
             {
                 lock (outputLock) bridgeOutput = "";
-                // WorkingDirectory makes all arguments fixed filenames or validated integers.
+                // WorkingDirectory makes the other arguments fixed filenames or validated integers; the pose model
+                // path is quoted because folder names can contain spaces.
                 var info = new ProcessStartInfo(executable,
-                    "-u bridge.py --no-window --people " + controller.performerCount +
+                    "-u bridge.py --no-window --model \"" + poseModel + "\" --people " + controller.performerCount +
                     " --camera " + Mathf.Clamp(cameraIndex, 0, 8) + " --port " + controller.port +
                     (zonedTracking ? " --zones" : ""))
                 {
@@ -132,9 +130,6 @@ namespace DigiPhant
                 ownedBridge?.Dispose(); ownedBridge = null;
                 Status = "Camera launch failed: " + e.Message;
             }
-#else
-            Status = "Start the camera bridge on this computer.";
-#endif
         }
         void CaptureOutput(object sender, DataReceivedEventArgs args)
         {

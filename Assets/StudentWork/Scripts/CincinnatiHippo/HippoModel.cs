@@ -1,6 +1,6 @@
 // StudentWork: what every hippo body needs, shared by the Cincinnati scene builder and the river-level swap:
-// loading the licensed model (editor only: it is kept out of Git and has no committed GUID, so scenes can't
-// reference it), fitting it to size, the gait settings that make its one walk clip cover every slot, and its
+// loading the licensed model (by path in the Editor; in a build, from StudentWorkBuildAssets, which the build
+// step fills from the restored model), fitting it to size, the gait settings that make its one walk clip cover every slot, and its
 // "alive" behaviour wiring.
 using System.Collections.Generic;
 using System.Linq;
@@ -22,7 +22,9 @@ namespace StudentWork
             return UnityEditor.AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
                 .Where(c => !c.name.StartsWith("__preview__")).ToDictionary(c => c.name);
 #else
-            return new Dictionary<string, AnimationClip>();
+            var assets = StudentWorkBuildAssets.Instance;
+            return assets == null ? new Dictionary<string, AnimationClip>()
+                : assets.hippoClips.Where(c => c != null).ToDictionary(c => c.name);
 #endif
         }
 
@@ -34,14 +36,15 @@ namespace StudentWork
 #if UNITY_EDITOR
             if (System.IO.File.Exists(ModelPath)) model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
             if (model == null) { problem = "hippo model not restored at " + ModelPath + " (Tools/restore_starter.sh)"; return false; }
+#else
+            var assets = StudentWorkBuildAssets.Instance;
+            if (assets != null) model = assets.hippoModel;
+            if (model == null) { problem = "hippo model not in this build (it was built without the restored model)"; return false; }
+#endif
             var loaded = clips = LoadClips(ModelPath);
             var missing = RequiredClips.Where(n => !loaded.ContainsKey(n)).ToArray();
             problem = missing.Length > 0 ? "hippo clips missing: " + string.Join(", ", missing) + "; reimport " + ModelPath : null;
             return problem == null;
-#else
-            problem = "the hippo model is editor-only (licensed, not in builds)";
-            return false;
-#endif
         }
 
         /// Scales the hippo to `length` nose-to-tail, stands it on the ground, centred on its parent.

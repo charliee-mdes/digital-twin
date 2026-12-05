@@ -106,6 +106,23 @@ The first open imports the project, which takes several minutes.
    **Stand Degrees** on the **Stand Up** component sets how far the animal rears.
 5. Stopping Play also closes the bridge.
 
+## Playable Mac app
+
+In Unity choose **DigiPhant → Student → Build Mac App** (Apple Silicon). It writes `Builds/DigiPhant/`, which
+Git ignores:
+
+| Item | What it is |
+| --- | --- |
+| `DigiPhant.app` | Both performance scenes, team scene first |
+| `Tracking/` | The bridge, recording encoder, MediaPipe models and a Python environment for this Mac |
+| `setup_tracking.command` | Sets up `Tracking/.venv` on another Mac (needs Python 3.14 from python.org) |
+| `HOW TO PLAY.txt` | Steps for someone who only has the app |
+
+The hippo model must be restored before building, so the build includes it. To share the build, zip
+`Builds/DigiPhant` without `Tracking/.venv`. Whoever opens it runs `setup_tracking.command` once, then
+right-clicks the app and chooses **Open** (it is signed ad hoc, not notarized). Recordings from the app
+go to `Recordings/` beside it.
+
 ## What's in the team scene
 
 - **Savannah course:** a static environment from the starter (`Assets/SavannahCourse`).
