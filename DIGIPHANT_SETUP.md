@@ -105,10 +105,21 @@ Git history has the full reasoning per change (`git log -- <file>`).
 
 **Automated (run on the submission branch):**
 - Bridge unit tests: `(cd Tracking && ../DigiPhantStarter/Tracking/.venv/bin/python -m unittest test_bridge test_gestures)`. Passed.
-- Unity EditMode tests (`Assets/StudentWork/Editor/Tests/`). Result below.
+- Unity EditMode tests (`Assets/StudentWork/Editor/Tests/`): 52 of 52 passed in the fresh checkout.
+  `BuildCreatesSceneWithWiring` regenerates `CincinnatiHippo.unity` in place. Its GUID is kept, but the
+  scene's internal object IDs change, so discard that diff (`git checkout -- Assets/StudentWork/Scenes/CincinnatiHippo.unity`)
+  unless the rebuild was intended.
 
 **Fresh-checkout reconstruction (2026-12-04):** cloned the repository into an empty folder, ran
-`Tools/restore_starter.sh`, then opened the project in Unity 6000.6.10f1 in batch mode. Result below.
+`Tools/restore_starter.sh`, then opened the project in Unity 6000.6.10f1 in batch mode.
+- Setup script: starter cloned at the pinned commit, elephant and Python environment restored,
+  gesture model downloaded, bridge tests passed. The hippo model step was supplied by copying the same
+  FBX and textures by hand (the Drive download isn't scriptable), which is what step `[5/6]` copies.
+- Unity: full import and compile with no errors. Every object in both Build Settings scenes was
+  checked: `DigiPhant_Team.unity` (327 objects) and `CincinnatiHippo.unity` (76 objects) have no
+  missing scripts and no missing references. The hippo model loaded under its tracked GUID, and the
+  elephant assets were found in `Assets/Elephant`.
+- `git status` stayed clean after the restore: no heavy file became trackable.
 
 **Live (by the team, on the performance machine):** camera preview, three-person calibration, each
 role driving the elephant and the hippo, landmark actions, level swaps, and a recorded take with MP4
