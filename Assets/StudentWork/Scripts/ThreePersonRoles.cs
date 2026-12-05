@@ -3,12 +3,12 @@
 //     P1  speed: one thumbs up walks, two thumbs up runs (thumbs down backs up).
 //     P2  steering: move the head side to side.
 //   Three people: P1 and P2 as above, and
-//     P3  ears: flapping the arms (spreading and closing them) flaps both of the elephant's ears.
-//         The hippo has no ear bones, so P3 has nothing to move while the hippo is out.
+//     P3  stand up: raising either hand rears the animal up onto its hind legs (elephant and hippo); lowering it
+//         brings the animal back down. Hand height is measured from the neutral pose (hands relaxed at the
+//         sides); about shoulder height is a full stand. StandUp tips the body; this sets how far.
 // No other body-part controls are active, so calibration only needs those inputs visible.
 // The group-size buttons reapply DigiPhant's default roles, so while the group is two or three this
 // re-applies its own roles every frame. For any other group size the scene's own controls come back.
-using System;
 using DigiPhant;
 using UnityEngine;
 
@@ -23,8 +23,8 @@ namespace StudentWork
         [Range(.5f, 6)] public float headSteeringSensitivity = 3;
         [Tooltip("Flip if moving the head left turns the animal right.")]
         public bool invertHeadSteering;
-        [Tooltip("How strongly P3's arm flaps move the ears.")]
-        [Range(.25f, 3)] public float earSensitivity = 1;
+        [Tooltip("How far P3 must raise a hand for a full stand: higher values need a smaller movement.")]
+        [Range(.25f, 3)] public float standSensitivity = 1;
 
         // Attach automatically to every DigiPhant controller.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -37,7 +37,8 @@ namespace StudentWork
         DigiPhantController controller;
         DigiPhantLocomotion locomotion;
         BoneControl[] sceneControls, twoControls, threeControls;
-        BoneControl leftEar, rightEar;
+        BoneControl standLeft, standRight;
+        StandUp standUp;
         MovementDriver sceneForward, sceneSteering, roleForward, roleSteering;
         float leanSign = -1;
         bool applied;
@@ -47,10 +48,16 @@ namespace StudentWork
             controller = GetComponent<DigiPhantController>();
             locomotion = GetComponent<DigiPhantLocomotion>();
             sceneControls = controller.controls;
-            leftEar = Role("Left ear", "Left ear (P3 arm flaps)");
-            rightEar = Role("Right ear", "Right ear (P3 arm flaps)");
+            // No bones: the controller only measures these; StandUp moves the body.
+            standLeft = HandRaise("Stand up (P3 left hand)", Movement.LeftHandHeight);
+            standRight = HandRaise("Stand up (P3 right hand)", Movement.RightHandHeight);
             twoControls = new BoneControl[0];
-            threeControls = Present(leftEar, rightEar);
+            threeControls = new[] { standLeft, standRight };
+            if (locomotion != null)
+            {
+                standUp = GetComponent<StandUp>();
+                if (standUp == null) standUp = gameObject.AddComponent<StandUp>();
+            }
             if (locomotion != null)
             {
                 sceneForward = locomotion.forward;
@@ -82,14 +89,14 @@ namespace StudentWork
                 controller.controls = controls;
                 controller.CaptureRestPose();
             }
-            foreach (var ear in new[] { leftEar, rightEar })
-                if (ear != null)
-                {
-                    ear.performer = 3;
-                    ear.movement = Movement.ArmSpread;
-                    ear.absolute = false; // From the calibrated neutral pose (arms relaxed).
-                    ear.sensitivity = earSensitivity;
-                }
+            foreach (var hand in threeControls)
+            {
+                hand.performer = 3;
+                hand.absolute = false; // From the calibrated neutral pose (hands relaxed at the sides).
+                hand.sensitivity = standSensitivity;
+            }
+            // Either hand: whichever is higher. A hand lowered below neutral doesn't push the animal down.
+            if (standUp != null) standUp.lift = count == 3 ? Mathf.Max(0, standLeft.current, standRight.current) : 0;
             if (locomotion != null)
             {
                 locomotion.forward = roleForward;
@@ -109,23 +116,15 @@ namespace StudentWork
             if (locomotion != null) { locomotion.forward = sceneForward; locomotion.steering = sceneSteering; }
             controller.CaptureRestPose();
             controller.SetPerformerCount(controller.performerCount); // Default roles for the new size.
+            if (standUp != null) standUp.lift = 0;
             applied = false;
         }
 
-        // A copy of the scene's control, so the scene's own setup is untouched.
-        BoneControl Role(string sceneLabel, string label)
+        static BoneControl HandRaise(string label, Movement movement) => new BoneControl
         {
-            var c = Array.Find(sceneControls, x => x.label == sceneLabel);
-            if (c == null) return null;
-            return new BoneControl
-            {
-                label = label, performer = c.performer, movement = c.movement, bones = c.bones,
-                localAxis = c.localAxis, degrees = c.degrees, sensitivity = c.sensitivity,
-                smoothing = c.smoothing, locomotionWeight = c.locomotionWeight,
-            };
-        }
-
-        static BoneControl[] Present(params BoneControl[] controls) => Array.FindAll(controls, c => c != null);
+            label = label, performer = 3, movement = movement, bones = new Transform[0], localAxis = Vector3.zero,
+            degrees = 0, sensitivity = 1, smoothing = 8, locomotionWeight = 1,
+        };
 
         static MovementDriver Driver(MovementDriver template, int performer, Movement movement, float weight) =>
             new MovementDriver

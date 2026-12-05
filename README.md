@@ -93,11 +93,12 @@ The first open imports the project, which takes several minutes.
    | --- | --- |
    | P1 | Speed: one thumbs up walks, two run, thumbs down backs up |
    | P2 | Steering: move your head side to side |
-   | P3 (three only) | Ears: flap your arms to flap the elephant's ears (the hippo has none) |
+   | P3 (three only) | Stand up: raise either hand to rear the animal up on its hind legs (elephant and hippo) |
 
-   Everyone holds still for the neutral pose, with P2's head centred and P3's arms relaxed.
+   Everyone holds still for the neutral pose, with P2's head centred and P3's hands relaxed at their sides.
    If head steering turns the wrong way, tick **Invert Head Steering** on the
-   **Three Person Roles** component.
+   **Three Person Roles** component. **Stand Sensitivity** sets how high P3 must raise a hand;
+   **Stand Degrees** on the **Stand Up** component sets how far the animal rears.
 5. Stopping Play also closes the bridge.
 
 ## What's in the team scene

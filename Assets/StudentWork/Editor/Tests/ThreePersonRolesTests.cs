@@ -18,7 +18,7 @@ namespace StudentWork.Editor.Tests
             {
                 label = label, bones = new[] { new GameObject(label).transform }, localAxis = Vector3.up, degrees = 30,
             };
-            rig.controller.controls = new[] { Control("Trunk curl"), Control("Left ear"), Control("Right ear") };
+            rig.controller.controls = new[] { Control("Trunk curl"), Control("Left ear"), Control("Right ear"), Control("Tail sway") };
             rig.locomotion.steering = new MovementDriver { sources = new[] { new MovementSource { performer = 1, movement = Movement.Lean, weight = -1 } } };
             roles = rig.root.AddComponent<ThreePersonRoles>();
             TestRig.Call(roles, "Awake");
@@ -46,16 +46,37 @@ namespace StudentWork.Editor.Tests
         }
 
         [Test]
-        public void ThreePeopleAddArmFlapsForTheEars()
+        public void ThreePeopleRaiseEitherHandToStandUp()
         {
             Group(3);
             Assert.AreEqual(Movement.ThumbsGesture, rig.locomotion.forward.sources.Single().movement);
             Assert.AreEqual((2, Movement.HeadShift),
                 (rig.locomotion.steering.sources.Single().performer, rig.locomotion.steering.sources.Single().movement));
             var controls = rig.controller.controls;
-            CollectionAssert.AreEquivalent(new[] { "Left ear (P3 arm flaps)", "Right ear (P3 arm flaps)" }, controls.Select(c => c.label));
-            foreach (var ear in controls)
-                Assert.AreEqual((3, Movement.ArmSpread, false), (ear.performer, ear.movement, ear.absolute), ear.label);
+            CollectionAssert.AreEquivalent(new[] { Movement.LeftHandHeight, Movement.RightHandHeight }, controls.Select(c => c.movement));
+            foreach (var hand in controls)
+            {
+                Assert.AreEqual((3, false), (hand.performer, hand.absolute), hand.label);
+                CollectionAssert.IsEmpty(hand.bones, "only measured: StandUp moves the body");
+            }
+        }
+
+        [Test]
+        public void StandUpFollowsTheHigherHand()
+        {
+            var stand = rig.root.GetComponent<StandUp>();
+            Assert.IsNotNull(stand, "added with the roles");
+            Group(3);
+            var controls = rig.controller.controls;
+            controls[0].current = .2f; controls[1].current = .7f;
+            TestRig.Call(roles, "Update");
+            Assert.AreEqual(.7f, stand.lift, 1e-5f);
+            controls[0].current = -.5f; controls[1].current = -.3f;
+            TestRig.Call(roles, "Update");
+            Assert.AreEqual(0, stand.lift, "a hand below neutral doesn't push the animal down");
+            controls[1].current = 1;
+            Group(2);
+            Assert.AreEqual(0, stand.lift, "no stand role with two people");
         }
 
         [Test]
@@ -73,7 +94,7 @@ namespace StudentWork.Editor.Tests
             Group(3);
             Group(1);
             Assert.AreSame(sceneSteering, rig.locomotion.steering);
-            Assert.AreEqual(3, rig.controller.controls.Length);
+            Assert.AreEqual(4, rig.controller.controls.Length);
         }
     }
 }
