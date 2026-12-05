@@ -184,8 +184,8 @@ Runner → EditMode (`Assets/StudentWork/Editor/Tests/`).
 didn't reliably find all three performers, and roles were assigned by left-to-right order. The bridge
 now splits the image into one vertical strip per person, each with its own detector, and the strip
 decides the role. Each detector also sees 8% of the neighbouring strips, so an arm reaching across a
-line stays tracked. Tested with new bridge unit tests (`test_bridge`) and _TODO: confirm the live
-three-person test, e.g. in the final performance_.
+line stays tracked. Tested with new bridge unit tests (`test_bridge`) and live with all three
+performers in the final performance video.
 
 **Remaining limitation: performers have to stay in their strip.** The strips are fixed, and a body
 only counts for the strip its centre is in. If someone crosses a line, they count for the wrong role or

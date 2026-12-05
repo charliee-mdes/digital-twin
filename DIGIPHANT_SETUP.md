@@ -121,9 +121,10 @@ Git history has the full reasoning per change (`git log -- <file>`).
   elephant assets were found in `Assets/Elephant`.
 - `git status` stayed clean after the restore: no heavy file became trackable.
 
-**Live (by the team, on the performance machine):** camera preview, three-person calibration, each
-role driving the elephant and the hippo, landmark actions, level swaps, and a recorded take with MP4
-export. These need a real camera, Game view and performers, so they can't be checked headlessly.
+**Live (by the team, on the performance machine):** three-person zoned tracking, calibration and
+the group roles were tested in the final performance, recorded with the built-in recorder (see the
+video link in the README). These need a real camera, Game view and performers, so they can't be
+checked headlessly.
 
 ## Known limitations
 
