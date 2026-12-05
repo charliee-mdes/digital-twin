@@ -12,6 +12,9 @@ namespace DigiPhant
     {
         public bool autoStartBridge = true;
         [Range(0, 8)] public int cameraIndex;
+        // StudentWork adaptation: one vertical camera strip per performer, each detected on its own (bridge.py --zones).
+        [Tooltip("Split the camera image into one strip per person; each person stays in their strip. Untick to use whole-image tracking.")]
+        public bool zonedTracking = true;
         public bool showPreview = true;
         public string Status { get; private set; } = "Starting camera...";
         public bool HasLiveFrame => texture != null && Time.realtimeSinceStartup - lastFrame < 2;
@@ -110,7 +113,8 @@ namespace DigiPhant
                 // WorkingDirectory makes all arguments fixed filenames or validated integers.
                 var info = new ProcessStartInfo(executable,
                     "-u bridge.py --no-window --people " + controller.performerCount +
-                    " --camera " + Mathf.Clamp(cameraIndex, 0, 8) + " --port " + controller.port)
+                    " --camera " + Mathf.Clamp(cameraIndex, 0, 8) + " --port " + controller.port +
+                    (zonedTracking ? " --zones" : ""))
                 {
                     WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true

@@ -1,6 +1,7 @@
 import unittest
 from types import SimpleNamespace
-from bridge import FEATURES, PerformerTracker, extract_features, head_shift, requested_count
+from bridge import (FEATURES, PerformerTracker, extract_features, head_shift, pick_in_zone,
+                    requested_count, to_full_frame, zone_bounds)
 
 
 class TrackingTests(unittest.TestCase):
@@ -11,6 +12,28 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual(t.assign([(.51, .5), (.81, .5), (.21, .5)]), {1: 2, 2: 0, 3: 1})
         self.assertEqual(t.assign([(.52, .5), (.22, .5)]), {1: 1, 2: 0})
         self.assertEqual(t.assign([(.82, .5)]), {3: 0})
+
+    def test_zones_split_the_frame_left_to_right_with_overlap(self):
+        zones = zone_bounds(3, .08)
+        self.assertEqual([round(z[0], 3) for z in zones], [0, .333, .667])
+        self.assertEqual(zones[0][2], 0.)
+        self.assertEqual(zones[-1][3], 1.)
+        self.assertAlmostEqual(zones[1][2], 1 / 3 - .08)
+        self.assertAlmostEqual(zones[1][3], 2 / 3 + .08)
+
+    def test_a_zone_claims_only_the_body_centered_inside_it(self):
+        lo, hi = 1 / 3, 2 / 3
+        # A neighbour reaching into the overlap is ignored; the middle body wins.
+        self.assertEqual(pick_in_zone([(.30, .5), (.52, .5), (.68, .5)], lo, hi), 1)
+        self.assertEqual(pick_in_zone([(.36, .5), (.62, .5)], lo, hi), 1)
+        self.assertIsNone(pick_in_zone([(.2, .5), (.9, .5)], lo, hi))
+        self.assertEqual(pick_in_zone([(1., .5)], 2 / 3, 1.), 0)
+
+    def test_crop_landmarks_map_back_to_the_full_frame(self):
+        p = SimpleNamespace(x=.5, y=.25, z=.1, visibility=.9, presence=.8)
+        (q,) = to_full_frame([p], .25, .75)
+        self.assertEqual((q.x, q.y, q.z, q.visibility, q.presence), (.5, .25, .1, .9, .8))
+        self.assertEqual(to_full_frame([SimpleNamespace(x=0., y=0., z=0., visibility=1., presence=1.)], .6, 1.)[0].x, .6)
 
     def test_ambiguous_assignment_is_rejected(self):
         t = PerformerTracker(3)

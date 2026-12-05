@@ -188,6 +188,34 @@ class PerformerTracker:
         return result
 
 
+def zone_bounds(count, overlap=.08):
+    """Equal vertical strips of the (unmirrored) camera image, one per performer, left to right.
+
+    Returns (core_lo, core_hi, crop_lo, crop_hi) per zone in normalized x. A body belongs to the
+    zone whose core holds its center; the crop adds `overlap` on each side so arms reaching
+    across a boundary stay in view of that zone's detector."""
+    zones = []
+    for k in range(count):
+        lo, hi = k / count, (k + 1) / count
+        zones.append((lo, hi, max(0., lo - overlap), min(1., hi + overlap)))
+    return zones
+
+
+def pick_in_zone(centers, lo, hi):
+    """Index of the center inside [lo, hi) nearest the zone's middle, or None."""
+    middle = (lo + hi) / 2
+    inside = [i for i, c in enumerate(centers) if lo <= c[0] < hi or (hi == 1. and c[0] == 1.)]
+    return min(inside, key=lambda i: abs(centers[i][0] - middle)) if inside else None
+
+
+def to_full_frame(landmarks, crop_lo, crop_hi):
+    """Map landmarks detected in an x-crop back to normalized full-frame coordinates."""
+    from types import SimpleNamespace
+    width = crop_hi - crop_lo
+    return [SimpleNamespace(x=crop_lo + p.x * width, y=p.y, z=p.z,
+                            visibility=p.visibility, presence=p.presence) for p in landmarks]
+
+
 def requested_count(data):
     """Validate Unity's local count request without changing tracking on bad input."""
     try:
@@ -239,6 +267,10 @@ def main():
     parser.add_argument('--people', type=int, choices=(1, 2, 3, 4), default=3)
     parser.add_argument('--no-window', action='store_true', help='Preview is displayed inside Unity instead')
     parser.add_argument('--upper-body-only', action='store_true', help='Use shoulders and hands; feet and hips may be out of frame')
+    parser.add_argument('--zones', action='store_true',
+                        help='Split the camera image into one vertical strip per person and detect each strip on its own')
+    parser.add_argument('--zone-overlap', type=float, default=.08,
+                        help='Extra image width each strip detector sees on both sides (0-0.25)')
     parser.add_argument('--camera', type=int, default=0)
     parser.add_argument('--port', type=int, default=5055)
     parser.add_argument('--model', type=Path, default=STARTER_TRACKING / 'pose_landmarker_full.task')
@@ -247,6 +279,8 @@ def main():
     parser.add_argument('--gesture-hold', type=float, default=.3, help='Seconds a thumbs value survives missed frames')
     parser.add_argument('--download-model', action='store_true', help='Download the official models if missing')
     args = parser.parse_args()
+    if not 0 <= args.zone_overlap <= .25:
+        parser.error('--zone-overlap must be between 0 and 0.25')
     if not 1024 <= args.port <= 65533:
         parser.error('--port must be between 1024 and 65533')
     for path, url, label in ((args.model, MODEL_URL, 'pose'), (args.gesture_model, GESTURE_MODEL_URL, 'gesture')):
@@ -256,6 +290,7 @@ def main():
             download(url, path, label)
     import cv2
     import mediapipe as mp
+    import numpy as np
     from mediapipe.tasks import python
     from mediapipe.tasks.python import vision
 
@@ -289,11 +324,24 @@ def main():
     colors = [(100, 230, 100), (255, 180, 80), (100, 160, 255), (220, 100, 230)]
     previous_timestamp = -1
     last_preview = 0.0
-    print('Stand side by side, all visible. The preview is mirrored; IDs start right-to-left in it.')
+    if args.zones:
+        print('Zoned tracking: each person stands in their own strip. The preview is mirrored; P1 is the rightmost strip in it.')
+    else:
+        print('Stand side by side, all visible. The preview is mirrored; IDs start right-to-left in it.')
     print('R: reset identities (then recalibrate in Unity). Q: quit.')
     try:
         with contextlib.ExitStack() as models:
             detector = models.enter_context(vision.PoseLandmarker.create_from_options(options))
+            # One detector per strip (VIDEO mode keeps per-detector tracking state); at most 4 people.
+            zone_detectors = []
+            if args.zones:
+                zone_options = vision.PoseLandmarkerOptions(
+                    base_options=python.BaseOptions(model_asset_path=str(args.model)),
+                    running_mode=vision.RunningMode.VIDEO, num_poses=2,
+                    min_pose_detection_confidence=.5, min_pose_presence_confidence=.5,
+                    min_tracking_confidence=.5)
+                zone_detectors = [models.enter_context(vision.PoseLandmarker.create_from_options(zone_options))
+                                  for _ in range(4)]
             recognizer = models.enter_context(vision.GestureRecognizer.create_from_options(gesture_options))
             while True:
                 for _ in range(32):
@@ -329,13 +377,37 @@ def main():
                 timestamp = max(previous_timestamp + 1, time.monotonic_ns() // 1_000_000)
                 previous_timestamp = timestamp
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-                result = detector.detect_for_video(image, timestamp)
                 gesture_result = recognizer.recognize_for_video(image, timestamp)
                 observations = []
-                for landmarks in result.pose_landmarks:
-                    center, values, confidence = extract_features(landmarks, args.upper_body_only)
-                    if confidence[4] >= .5:
-                        observations.append((center, values, confidence, landmarks))
+                zone_slots = {}
+                if args.zones:
+                    # Each strip's detector sees only its strip (plus overlap) and claims at most one body,
+                    # the one whose center is inside the strip and nearest its middle. Slot = strip.
+                    w_px = rgb.shape[1]
+                    all_bodies = []
+                    for k, (lo, hi, crop_lo, crop_hi) in enumerate(zone_bounds(args.people, args.zone_overlap)):
+                        a, b = int(round(crop_lo * w_px)), int(round(crop_hi * w_px))
+                        crop_lo, crop_hi = a / w_px, b / w_px
+                        crop = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb[:, a:b]))
+                        found = []
+                        for raw in zone_detectors[k].detect_for_video(crop, timestamp).pose_landmarks:
+                            landmarks = to_full_frame(raw, crop_lo, crop_hi)
+                            all_bodies.append(landmarks)
+                            center, values, confidence = extract_features(landmarks, args.upper_body_only)
+                            if confidence[4] >= .5:
+                                found.append((center, values, confidence, landmarks))
+                        pick = pick_in_zone([f[0] for f in found], lo, hi)
+                        if pick is not None:
+                            zone_slots[k + 1] = len(observations)
+                            observations.append(found[pick])
+                    pose_landmarks = all_bodies
+                else:
+                    result = detector.detect_for_video(image, timestamp)
+                    pose_landmarks = result.pose_landmarks
+                    for landmarks in result.pose_landmarks:
+                        center, values, confidence = extract_features(landmarks, args.upper_body_only)
+                        if confidence[4] >= .5:
+                            observations.append((center, values, confidence, landmarks))
                 # Recognized hands: (wrist xy, gesture name or None).
                 hands = []
                 for hand_landmarks, categories in zip(gesture_result.hand_landmarks, gesture_result.gestures):
@@ -344,7 +416,7 @@ def main():
                     hands.append(((hand_landmarks[0].x, hand_landmarks[0].y), name))
                 owners = assign_hands([((o[3][15].x, o[3][15].y), (o[3][16].x, o[3][16].y), body_scale(o[3]))
                                        for o in observations], [h[0] for h in hands])
-                assignments = tracker.assign([o[0] for o in observations])
+                assignments = zone_slots if args.zones else tracker.assign([o[0] for o in observations])
                 now = time.monotonic()
                 for slot, i in assignments.items():
                     gestures = [hands[h][1] for h, b in owners.items() if b == i]
@@ -366,7 +438,7 @@ def main():
                 slots = {id(observations[i][3]): slot for slot, i in assignments.items()}
                 thickness = max(2, round(max(w / 320, h / 240) * 2))
                 radius = max(3, round(thickness * 1.5))
-                for landmarks in result.pose_landmarks:
+                for landmarks in pose_landmarks:
                     slot = slots.get(id(landmarks))
                     color = colors[slot - 1] if slot is not None else (180, 180, 180)
                     points = {}
@@ -405,7 +477,19 @@ def main():
                         cv2.putText(frame, text, point, cv2.FONT_HERSHEY_SIMPLEX, font_scale,
                                     (80, 220, 255), thickness, cv2.LINE_AA)
                 message = f'{len(assignments)}/{args.people} assigned' if args.no_window else f'{len(assignments)}/{args.people} assigned | R: reassign | Q: quit'
-                if tracker.positions is None:
+                if args.zones:
+                    # Strip dividers, mirrored like the preview. P1 is the leftmost strip in camera
+                    # coordinates, which is the rightmost in the mirrored preview.
+                    for k, (lo, hi, _, _) in enumerate(zone_bounds(args.people, args.zone_overlap)):
+                        if k:
+                            x = int((1 - lo) * w)
+                            cv2.line(frame, (x, 0), (x, h - 1), (255, 255, 255), 2, cv2.LINE_AA)
+                        x = int((1 - (lo + hi) / 2) * w)
+                        label = f'P{k + 1}'
+                        color = colors[k] if k + 1 in assignments else (180, 180, 180)
+                        cv2.putText(frame, label, (x - 20, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (20, 20, 20), 6, cv2.LINE_AA)
+                        cv2.putText(frame, label, (x - 20, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 1.2, color, 3, cv2.LINE_AA)
+                elif tracker.positions is None:
                     message = f'Waiting for {args.people} visible people' if args.no_window else f'Stand side by side: waiting for {args.people} visible people | Q: quit'
                 cv2.putText(frame, message, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, .55, (255, 255, 255), 2)
                 if now - last_preview >= .1:
