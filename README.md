@@ -4,7 +4,7 @@ A Unity 6000.6.10f1 (URP) project. Performers tracked by a webcam control a rigg
 elephant walking through a savannah course. Tracking uses MediaPipe pose and gesture
 recognition, run by a local Python bridge that Unity starts automatically.
 
-**Team:** _TODO: team name_. **Members:** Charlie Backus, Navya Batra, Jordan Panzier.
+**Team:** Team Fiona. **Members:** Charlie Eshleman, Navya Batra, Jordan Panzier.
 
 | Item | Link / value |
 | --- | --- |
@@ -13,7 +13,7 @@ recognition, run by a local Python bridge that Unity starts automatically.
 | Unity editor | 6000.6.10f1, Universal Render Pipeline |
 | Python | 3.14 (MediaPipe 0.10.35, OpenCV 4.14.0.94) |
 | Tested on | macOS 26, Apple Silicon |
-| Final performance video (Google Drive) | _TODO: paste Drive link after upload; check the instructor can view it_ |
+| Final performance video (Google Drive) | https://drive.google.com/file/d/1ztJooHbz9gTg2qurOVNyQso1HJOyFxuT/view?usp=drive_link |
 | Performance scenes | `Assets/StudentWork/Scenes/DigiPhant_Team.unity` and `Assets/StudentWork/Scenes/CincinnatiHippo.unity` |
 | Setup record | [DIGIPHANT_SETUP.md](DIGIPHANT_SETUP.md): tested versions, mappings, changes from the starter, verification, limitations |
 | Other documents | [Assets/DigiPhant/README.md](Assets/DigiPhant/README.md) (controls, calibration, recording), [Tracking/README.md](Tracking/README.md) (gesture and zone channels) |
