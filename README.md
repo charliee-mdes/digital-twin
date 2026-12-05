@@ -4,6 +4,8 @@ A Unity 6000.6.10f1 (URP) project. Performers tracked by a webcam control a rigg
 elephant walking through a savannah course. Tracking uses MediaPipe pose and gesture
 recognition, run by a local Python bridge that Unity starts automatically.
 
+**Team:** _TODO: team name_. **Members:** Charlie Backus, Navya Batra, Jordan Panzier.
+
 | Item | Link / value |
 | --- | --- |
 | Project repository | https://github.com/charliee-mdes/digital-twin (default branch `main`) |
@@ -12,6 +14,9 @@ recognition, run by a local Python bridge that Unity starts automatically.
 | Python | 3.14 (MediaPipe 0.10.35, OpenCV 4.14.0.94) |
 | Tested on | macOS 26, Apple Silicon |
 | Final performance video (Google Drive) | _TODO: paste Drive link after upload; check the instructor can view it_ |
+| Performance scenes | `Assets/StudentWork/Scenes/DigiPhant_Team.unity` and `Assets/StudentWork/Scenes/CincinnatiHippo.unity` |
+| Setup record | [DIGIPHANT_SETUP.md](DIGIPHANT_SETUP.md): tested versions, mappings, changes from the starter, verification, limitations |
+| Other documents | [Assets/DigiPhant/README.md](Assets/DigiPhant/README.md) (controls, calibration, recording), [Tracking/README.md](Tracking/README.md) (gesture and zone channels) |
 
 Videos and recording frames are **not** stored in Git. They live in the team's Drive folder.
 
@@ -132,10 +137,13 @@ The look is a bright cartoon zoo-escape caper (original art; nothing is taken fr
 `3d-hippopotamus-model` folder from the team Drive, put it in `~/Downloads` (or set `HIPPO_SOURCE`),
 then run `Tools/restore_starter.sh`. Step `[5/6]` copies it to `Assets/StudentWork/CincinnatiHippo/Model/`.
 
-**Build the scene (once per clone, and after pulling changes to it).** In Unity choose
-**DigiPhant → Student → Build Cincinnati Hippo Scene**. It creates `Assets/StudentWork/Scenes/CincinnatiHippo.unity`
-(also ignored by Git, because it points at your local copy of the model) from the team scene, so the controls
-panel, calibration, camera and recording work the same. **Validate Cincinnati Hippo Scene** checks the wiring.
+**The scene** `Assets/StudentWork/Scenes/CincinnatiHippo.unity` is tracked, as performed. It is generated
+from the team scene, so the controls panel, calibration, camera and recording work the same. The model's
+`.meta` files are tracked too, so the scene finds the restored model. Restore the model **before** the first
+time Unity opens the project; otherwise Unity deletes those orphaned `.meta` files (undo with
+`git checkout -- Assets/StudentWork/CincinnatiHippo`). After changing the team scene or the builder, regenerate it with
+**DigiPhant → Student → Build Cincinnati Hippo Scene**. It overwrites the scene in place and keeps its GUID.
+**Validate Cincinnati Hippo Scene** checks the wiring.
 
 **Perform.** Press Play, select **Camera**, set the neutral pose, then:
 
@@ -160,7 +168,8 @@ Runner → EditMode (`Assets/StudentWork/Editor/Tests/`).
 
 | Path | Tracked? | Contents |
 | --- | --- | --- |
-| `Assets/StudentWork/` | yes | Team scene, scripts and editor tools. **Put new work here.** |
+| `Assets/StudentWork/` | yes | Both performance scenes, scripts, editor tools and tests. **Put new work here.** |
+| `Assets/StudentWork/CincinnatiHippo/Model/` | `.meta` + `Hippo.mat` only | Licensed hippo model, restored from the team Drive |
 | `Assets/DigiPhant/` | yes | Starter runtime/editor scripts, adapted for this project (gestures, mirrored preview). Reference scene `Scenes/DigiPhant.unity` |
 | `Assets/SavannahCourse/` | yes | Static savannah course package from the starter |
 | `Tracking/` | yes (except `*.task`) | Tracked bridge with gesture recognition and its tests |
@@ -168,6 +177,20 @@ Runner → EditMode (`Assets/StudentWork/Editor/Tests/`).
 | `Assets/Elephant/` | no | Elephant asset, restored from the starter |
 | `DigiPhantStarter/` | no | Starter clone: Python environment, pose model, MP4 encoder |
 | `Library/`, `Temp/`, `Logs/`, `UserSettings/` | no | Unity-generated |
+
+## Group reflection
+
+**Tested improvement: zoned tracking.** With three people, one pose detector over the whole image
+didn't reliably find all three performers, and roles were assigned by left-to-right order. The bridge
+now splits the image into one vertical strip per person, each with its own detector, and the strip
+decides the role. Each detector also sees 8% of the neighbouring strips, so an arm reaching across a
+line stays tracked. Tested with new bridge unit tests (`test_bridge`) and _TODO: confirm the live
+three-person test, e.g. in the final performance_.
+
+**Remaining limitation: performers have to stay in their strip.** The strips are fixed, and a body
+only counts for the strip its centre is in. If someone crosses a line, they count for the wrong role or
+for none, so the choreography can't have people trade places or move freely across the frame.
+Following each body across the lines, instead of using fixed strips, would remove that constraint.
 
 ## Troubleshooting
 
