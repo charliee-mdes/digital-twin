@@ -48,7 +48,7 @@ if [ ! -x "$VENV_PY" ]; then
   }
   "$PYTHON" -m venv DigiPhantStarter/Tracking/.venv
   "$VENV_PY" -m pip install -q --upgrade pip
-  "$VENV_PY" -m pip install -q -r DigiPhantStarter/Tracking/requirements.txt
+  "$VENV_PY" -m pip install -q -r Tracking/requirements.txt
 fi
 "$VENV_PY" -m pip check
 "$VENV_PY" -c "import sys, cv2, mediapipe; print('[3/6] Python', sys.version.split()[0], '| MediaPipe', mediapipe.__version__, '| OpenCV', cv2.__version__)"

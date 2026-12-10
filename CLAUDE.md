@@ -16,7 +16,8 @@ Read [README.md](README.md) first. It is the setup and run guide for this reposi
    **DigiPhant → Student → Request Camera Permission For Unity** (Play stopped) and click Allow.
    If it was denied before: `tccutil reset Camera com.unity3d.UnityEditor5.x`, quit Unity, relaunch with
    the script, and ask again.
-5. Scene: `Assets/StudentWork/Scenes/DigiPhant_Team.unity`. Press Play; the bridge starts automatically.
+5. Scenes: `Assets/StudentWork/Scenes/DigiPhant_Team.unity` (main) and `CincinnatiHippo.unity` (tracked; needs the hippo
+   model restored before Unity first opens). Press Play; the bridge starts automatically.
 
 ## Rules
 

@@ -1,7 +1,8 @@
 // StudentWork: builds Assets/StudentWork/Scenes/CincinnatiHippo.unity from the team scene, so it keeps the
 // team's tuned controller, gesture mapping, chase camera and control panel. The elephant is swapped for
 // the hippo, the savannah for the Cincinnati course, and the elephant's landmark actions for the escape
-// goals. Re-running it rebuilds the scene from scratch (the scene is generated: edit this script instead).
+// goals. Re-running it rebuilds the scene from scratch, in place so its GUID is kept (the scene is generated:
+// edit this script instead). The generated scene is tracked in Git as the one performed.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -53,8 +54,13 @@ namespace StudentWork.Editor
             foreach (var name in HippoModel.RequiredClips)
                 if (!clips.ContainsKey(name)) throw new InvalidOperationException("Hippo clip '" + name + "' missing; reimport " + modelPath + ".");
 
-            if (File.Exists(ScenePath)) AssetDatabase.DeleteAsset(ScenePath);
-            if (!AssetDatabase.CopyAsset(TeamScenePath, ScenePath)) throw new InvalidOperationException("Could not copy " + TeamScenePath);
+            // The scene is tracked in Git and listed in Build Settings, so overwrite it in place and keep its .meta (GUID).
+            if (File.Exists(ScenePath))
+            {
+                File.Copy(TeamScenePath, ScenePath, true);
+                AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceUpdate);
+            }
+            else if (!AssetDatabase.CopyAsset(TeamScenePath, ScenePath)) throw new InvalidOperationException("Could not copy " + TeamScenePath);
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
             foreach (var root in scene.GetRootGameObjects())

@@ -25,7 +25,6 @@ namespace DigiPhant
         public void BeginRecording()
         {
             if (IsRecording || encoder != null) return;
-#if UNITY_EDITOR
             var controller = GetComponent<DigiPhantController>();
             var preview = GetComponent<DigiPhantCameraPreview>();
             if (controller == null || controller.inputMode != InputMode.Camera || !controller.IsCalibrated ||
@@ -33,13 +32,14 @@ namespace DigiPhant
             { Status = "Select Camera, wait for live preview and calibrate before recording."; return; }
             controller.showControls = true;
             preview.showPreview = true;
-            tracking = Path.GetFullPath(Path.Combine(Application.dataPath, "../DigiPhantStarter/Tracking"));
-            python = Path.Combine(tracking, Application.platform == RuntimePlatform.WindowsEditor ? ".venv/Scripts/python.exe" : ".venv/bin/python");
+            // StudentWork adaptation: the starter's encoder and environment in the Editor, Tracking/ beside a build.
+            tracking = DigiPhantPaths.StarterTracking;
+            python = DigiPhantPaths.Python;
             if (!File.Exists(python) || !File.Exists(Path.Combine(tracking, "encode_recording.py")))
-            { Status = "Recording setup missing. Follow DigiPhantStarter/RECORDING.md."; return; }
+            { Status = "Recording setup missing: " + DigiPhantPaths.SetupHint + "."; return; }
             try
             {
-                session = Path.GetFullPath(Path.Combine(Application.dataPath, "../Recordings",
+                session = Path.GetFullPath(Path.Combine(DigiPhantPaths.Recordings,
                     DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6)));
                 Directory.CreateDirectory(session);
                 frameLog = new StreamWriter(Path.Combine(session, "frames.jsonl"));
@@ -50,9 +50,6 @@ namespace DigiPhant
                 capture = StartCoroutine(CaptureFrames());
             }
             catch (Exception e) { frameLog?.Dispose(); frameLog = null; IsRecording = false; Status = "Recording could not start: " + e.Message; }
-#else
-            Status = "Built-in recording requires the Unity Editor.";
-#endif
         }
         IEnumerator CaptureFrames()
         {

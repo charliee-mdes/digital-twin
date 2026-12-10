@@ -8,7 +8,7 @@ namespace StudentWork
     public class FionaMemorialVisit : LandmarkAction
     {
         public const string ScenePath = "Assets/StudentWork/Scenes/CincinnatiHippo.unity";
-        const string TrumpetPath = "Assets/Elephant/Animations/elephant@trumpet.fbx";
+        public const string TrumpetPath = "Assets/Elephant/Animations/elephant@trumpet.fbx";
 
         protected override string ActionLabel => "Trumpet for Fiona";
         protected override string DefaultLandmarkName => FionaMemorial.RootName;
@@ -30,6 +30,9 @@ namespace StudentWork
 #if UNITY_EDITOR
             foreach (var asset in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(TrumpetPath))
                 if (asset is AnimationClip c && !c.name.StartsWith("__preview__")) return c;
+#else
+            var assets = StudentWorkBuildAssets.Instance;
+            if (assets != null && assets.trumpet != null) return assets.trumpet;
 #endif
             // No trumpet clip: borrow another landmark's animation (e.g. drinking) so the visit still plays.
             foreach (var other in GetComponents<LandmarkAction>())
